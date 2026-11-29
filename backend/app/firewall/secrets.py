@@ -150,6 +150,10 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     ("gitlab_ci_job_token", "GitLab CI/CD job token", re.compile(
         r"(?<![A-Za-z0-9_-])glcbt-[A-Za-z0-9_-]{20,128}(?![A-Za-z0-9_.-])"
     )),
+    # A standalone GitLab session cookie is a bearer credential outside Cookie headers.
+    ("gitlab_session_cookie", "GitLab session cookie", re.compile(
+        r"(?<![A-Za-z0-9_-])_gitlab_session=[A-Za-z0-9_%+./~=-]{20,4096}(?![A-Za-z0-9_%+./~=-])"
+    )),
     # GitLab runner authentication tokens use glrt- (or glrtr- via legacy registration).
     # Devise.friendly_token produces URL-safe Base64: both "_" and "-" are valid.
     ("gitlab_runner_token", "GitLab runner authentication token", re.compile(
