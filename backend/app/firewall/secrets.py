@@ -251,6 +251,10 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     ("azure_storage_account_key", "Azure Storage account key", re.compile(
         r"(?i)(?<![A-Za-z0-9_])AccountKey\s*=\s*([A-Za-z0-9+/]{86}==)(?![A-Za-z0-9+/=])"
     )),
+    # Match complete mapbox secret access token values; do not mask adjacent identifiers.
+    ("mapbox_secret_token", "Mapbox secret access token", re.compile(
+        r"(?<![A-Za-z0-9_.-])sk\.eyJ[A-Za-z0-9_-]{16,1024}\.[A-Za-z0-9_-]{20,256}(?![A-Za-z0-9_-])"
+    )),
     # NVIDIA NGC API keys have a distinct nvapi- prefix. Bound the opaque
     # payload to prevent matching prose identifiers or oversized partial keys.
     ("nvidia_ngc_api_key", "NVIDIA NGC API key", re.compile(
