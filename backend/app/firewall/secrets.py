@@ -140,6 +140,10 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     )),
 
     ("google_api_key", "Google API key", re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b")),
+    # Require complete token boundaries to avoid leaking partial bitbucket api token values.
+    ("bitbucket_api_token", "Bitbucket API token", re.compile(
+        r"(?<![A-Za-z0-9_-])ATATT3xFfGF0[A-Za-z0-9_-]{171}=[0-9A-F]{8}(?![A-Za-z0-9_=-])"
+    )),
     # Includes classic/OAuth/App credentials and fine-grained personal access tokens.
     ("github_token", "GitHub token", re.compile(
         r"(?<![A-Za-z0-9_])(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,})(?![A-Za-z0-9_])"
