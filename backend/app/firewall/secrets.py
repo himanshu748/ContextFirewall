@@ -293,6 +293,10 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     # Public pk_live_ keys are intentionally excluded; only live secret or
     # restricted keys should block a memory.
     ("stripe_live_key", "Stripe live secret or restricted key", re.compile(r"\b(?:sk|rk)_live_[A-Za-z0-9]{16,}\b")),
+    # Detect complete stripe test secret or restricted key values without partial matches.
+    ("stripe_test_secret_key", "Stripe test secret or restricted key", re.compile(
+        r"(?<![A-Za-z0-9_])(?:sk|rk)_test_[A-Za-z0-9]{16,}(?![A-Za-z0-9_])"
+    )),
     # Webhook signing secrets authenticate inbound Stripe events and are
     # sensitive even in test mode; unlike pk_ keys they are not publishable.
     ("stripe_webhook_secret", "Stripe webhook signing secret", re.compile(
