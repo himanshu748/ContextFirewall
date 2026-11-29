@@ -233,6 +233,10 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     ("hashicorp_vault_token", "HashiCorp Vault token", re.compile(
         r"(?<![A-Za-z0-9._-])hv[sbr]\.[A-Za-z0-9_-]{24,128}(?![A-Za-z0-9_-])"
     )),
+    # Match complete terraform cloud api token values; do not mask adjacent identifiers.
+    ("terraform_cloud_api_token", "Terraform Cloud API token", re.compile(
+        r"(?<![A-Za-z0-9_-])[A-Za-z0-9]{14}\.atlasv1\.[A-Za-z0-9_-]{60,70}(?![A-Za-z0-9_-])"
+    )),
     # Tailscale documents these five typed key prefixes. Match the modern
     # two-component key format to avoid mistaking prose for a credential.
     ("tailscale_token", "Tailscale API, auth, or integration key", re.compile(
