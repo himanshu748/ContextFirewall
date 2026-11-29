@@ -259,6 +259,10 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     # SendGrid API keys contain two base64url segments of fixed lengths.
     ("sendgrid_api_key", "SendGrid API key", re.compile(r"(?<![A-Za-z0-9_-])SG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])")),
     ("npm_token", "npm access token", re.compile(r"(?<![A-Za-z0-9_])npm_[A-Za-z0-9]{36}(?![A-Za-z0-9])")),
+    # Require complete token boundaries to avoid leaking partial rubygems api key values.
+    ("rubygems_api_key", "RubyGems API key", re.compile(
+        r"(?<![A-Za-z0-9_])rubygems_[a-fA-F0-9]{48}(?![A-Za-z0-9_])"
+    )),
     # Figma PATs are commonly emitted with a figd_ prefix. Figma does not
     # publish a fixed token shape, so treat the 40–200 character payload as a
     # conservative redaction heuristic, not a token validity check.
