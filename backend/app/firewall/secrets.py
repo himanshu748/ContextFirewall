@@ -181,6 +181,10 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     ("shopify_access_token", "Shopify Admin API access token", re.compile(
         r"(?<![A-Za-z0-9_])shpat_[A-Za-z0-9]{32}(?![A-Za-z0-9_])"
     )),
+    # Require complete token boundaries to avoid leaking partial shippo api token values.
+    ("shippo_api_token", "Shippo API token", re.compile(
+        r"(?<![A-Za-z0-9_])shippo_(?:live|test)_[a-fA-F0-9]{40}(?![A-Za-z0-9_])"
+    )),
     # The legacy three-segment bot format starts with a base64url snowflake.
     # Validate the decoded ID to avoid redacting unrelated dotted identifiers.
     ("discord_bot_token", "Discord bot token", re.compile(
