@@ -139,6 +139,10 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
         r"|([^\s\"',;]+))"
     )),
 
+    # Match complete inngest signing key values without consuming adjacent identifiers.
+    ("inngest_signing_key", "Inngest signing key", re.compile(
+        r"(?<![A-Za-z0-9_-])signkey-(?:prod|test|dev)-[a-fA-F0-9]{64}(?![A-Za-z0-9_-])"
+    )),
     ("google_api_key", "Google API key", re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b")),
     # Includes classic/OAuth/App credentials and fine-grained personal access tokens.
     ("github_token", "GitHub token", re.compile(
