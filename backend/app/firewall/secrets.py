@@ -219,6 +219,10 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     ("cloudflare_api_credential", "Cloudflare API credential", re.compile(
         r"(?<![A-Za-z0-9_-])(?:cfk|cfut|cfat)_[A-Za-z0-9]{40}[0-9a-fA-F]{8}(?![A-Za-z0-9_-])"
     )),
+    # Match entire 1password account secret key values; avoid adjacent identifier characters.
+    ("onepassword_account_secret_key", "1Password account Secret Key", re.compile(
+        r"(?<![A-Za-z0-9_.-])A3-[A-Z0-9]{6}-(?:[A-Z0-9]{11}|[A-Z0-9]{6}-[A-Z0-9]{5})-[A-Z0-9]{5}-[A-Z0-9]{5}-[A-Z0-9]{5}(?![A-Za-z0-9_.-])"
+    )),
     # 1Password service-account tokens are long, base64-encoded credentials;
     # the ops_eyJ prefix and 250-char minimum avoid broad false positives.
     ("onepassword_service_account_token", "1Password service account token", re.compile(
