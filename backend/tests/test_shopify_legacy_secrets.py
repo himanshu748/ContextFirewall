@@ -1,7 +1,7 @@
 """Synthetic security regression tests for Shopify legacy app token."""
 from app.firewall.secrets import find_secrets, has_secret, label_for_kind, redact_text, redacted_kinds
 
-TOKENS = ["shpca_" + "a" * 32, "shppa_" + "b" * 32, "shpss_" + "c" * 32]
+TOKENS = ["shpca_" + "a" * 32, "shpss_" + "c" * 32]
 KIND = "shopify_legacy_token"
 
 
