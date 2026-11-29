@@ -256,6 +256,10 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     ("nvidia_ngc_api_key", "NVIDIA NGC API key", re.compile(
         r"(?<![A-Za-z0-9_-])nvapi-[A-Za-z0-9_-]{24,256}(?![A-Za-z0-9_-])"
     )),
+    # Match entire sonarqube api token values; avoid adjacent identifier characters.
+    ("sonarqube_api_token", "SonarQube API token", re.compile(
+        r"(?<![A-Za-z0-9_])sq[uap]_[0-9a-f]{40}(?![A-Za-z0-9_])"
+    )),
     # SendGrid API keys contain two base64url segments of fixed lengths.
     ("sendgrid_api_key", "SendGrid API key", re.compile(r"(?<![A-Za-z0-9_-])SG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])")),
     ("npm_token", "npm access token", re.compile(r"(?<![A-Za-z0-9_])npm_[A-Za-z0-9]{36}(?![A-Za-z0-9])")),
