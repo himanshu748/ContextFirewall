@@ -285,6 +285,10 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     )),
     # PyPI's secret-reporting API documents at least 85 base64url characters after pypi-.
     ("pypi_token", "PyPI API token", re.compile(r"(?<![A-Za-z0-9_-])pypi-[A-Za-z0-9_-]{85,}(?![A-Za-z0-9_-])")),
+    # Match complete heroku api key v2 values without consuming adjacent identifiers.
+    ("heroku_api_key_v2", "Heroku API key v2", re.compile(
+        r"(?<![A-Za-z0-9_-])HRKU-AA[A-Za-z0-9_-]{58}(?![A-Za-z0-9_-])"
+    )),
     # Vercel's 2026 token formats have distinct typed prefixes. The bounded
     # opaque-body heuristic is not a validator for every possible key length.
     ("vercel_credential", "Vercel API credential", re.compile(
