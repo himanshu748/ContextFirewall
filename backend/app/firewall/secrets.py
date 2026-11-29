@@ -117,6 +117,10 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     ("databricks_pat", "Databricks personal access token", re.compile(
         r"(?<![A-Za-z0-9_-])dapi[0-9a-fA-F]{32}(?![A-Za-z0-9_-])"
     )),
+    # Require complete token boundaries to avoid leaking partial dynatrace api token values.
+    ("dynatrace_api_token", "Dynatrace API token", re.compile(
+        r"(?<![A-Za-z0-9_.-])dt0[A-Za-z]\d{2}\.[A-Z0-9]{24}\.[A-Z0-9]{64}(?![A-Za-z0-9_.-])"
+    )),
     # Doppler documents exact formats for CLI, personal, service, service
     # account, identity, SCIM and audit tokens. For service tokens, the
     # optional 2–35-character environment segment precedes the secret.
