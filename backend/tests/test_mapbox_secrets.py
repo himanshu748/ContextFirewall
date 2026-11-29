@@ -16,5 +16,5 @@ def test_mapbox_redacts_complete_credentials():
 
 
 def test_mapbox_rejects_partial_and_embedded_values():
-    for text in ["z" + token for token in TOKENS] + [token[:-1] for token in TOKENS] + [token + "_suffix" for token in TOKENS]:
+    for text in ["z" + token for token in TOKENS] + [token[:-1] for token in TOKENS] + ["pk." + token[3:] for token in TOKENS]:
         assert all(f.kind != KIND for f in find_secrets(text))
