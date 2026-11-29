@@ -54,6 +54,10 @@ def _is_discord_bot_token(candidate: str) -> bool:
 # (kind, human label, regex). The optional last capture group, when present,
 # isolates the secret value to redact (vs. the whole match).
 _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
+    # Age identities are private Bech32 keys, not PEM. Match only complete identities.
+    ("age_identity_private_key", "age identity private key", re.compile(
+        r"(?<![A-Za-z0-9_.-])AGE-SECRET-KEY-1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58}(?![A-Za-z0-9_.-])"
+    )),
     # Postman PMAK credentials with two hexadecimal segments; use bounded complete-token matches to avoid partial redaction.
     ("postman_api_key", "Postman API key", re.compile(
         r"(?<![A-Za-z0-9_-])PMAK-[0-9a-fA-F]{24}-[0-9a-fA-F]{34}(?![A-Za-z0-9_-])"
