@@ -195,6 +195,10 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
         r"(?<![A-Za-z0-9_-])sb_secret_[A-Za-z0-9_-]{24,128}(?![A-Za-z0-9_-])"
     )),
 
+    # Match complete openshift user token values; do not mask adjacent identifiers.
+    ("openshift_user_token", "OpenShift user token", re.compile(
+        r"(?<![A-Za-z0-9_-])sha256~[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])"
+    )),
     # Telegram bot IDs can require up to 52 bits (16 decimal digits).
     # Keep the /bot API path prefix outside the redacted credential.
     ("telegram_bot_token", "Telegram bot token", re.compile(
