@@ -272,6 +272,10 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
         r"[A-Za-z0-9]{8,32}-[A-Za-z0-9]{12,128}(?![A-Za-z0-9_-])"
     )),
 
+    # Match complete pulumi cloud access token values; do not mask adjacent identifiers.
+    ("pulumi_access_token", "Pulumi Cloud access token", re.compile(
+        r"(?<![A-Za-z0-9_-])pul-[0-9a-f]{40}(?![A-Za-z0-9_-])"
+    )),
     # PostHog's private/personal, secret, OAuth access, and refresh token
     # prefixes are sensitive. The phc_ project ingestion key is public.
     ("posthog_secret_token", "PostHog private API token", re.compile(
