@@ -148,6 +148,10 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     ("github_token", "GitHub token", re.compile(
         r"(?<![A-Za-z0-9_])(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,})(?![A-Za-z0-9_])"
     )),
+    # Match complete jfrog artifactory credential values without consuming adjacent identifiers.
+    ("jfrog_artifactory_credential", "JFrog Artifactory credential", re.compile(
+        r"(?<![A-Za-z0-9_.-])(?:AKCp[A-Za-z0-9]{69}|cmVmd[A-Za-z0-9]{59})(?![A-Za-z0-9_.-])"
+    )),
     ("gitlab_token", "GitLab access token", re.compile(r"\bglpat-[A-Za-z0-9_-]{20,}\b")),
     # Legacy GitLab CI job tokens use glcbt- without dots. JWT-format job
     # tokens are handled by the JWT rule below; do not mask just their prefix.
