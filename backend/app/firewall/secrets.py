@@ -134,6 +134,10 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     )),
     ("aws_access_key", "AWS access key id", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
 
+    # Match complete azure devops personal access token values without consuming adjacent identifiers.
+    ("azure_devops_pat", "Azure DevOps personal access token", re.compile(
+        r"(?<![A-Za-z0-9_-])[A-Za-z0-9]{75}AZDO[A-Za-z0-9]{5}(?![A-Za-z0-9_-])"
+    )),
     # Canonical database-client environment variables omit ordinary PASSWORD
     # suffix delimiters. Mask low-entropy and quoted values through line end.
     ("service_password_env", "service password environment variable", re.compile(
