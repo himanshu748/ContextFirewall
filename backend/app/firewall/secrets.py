@@ -360,6 +360,10 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     )),
     # Public pk_live_ keys are intentionally excluded; only live secret or
     # restricted keys should block a memory.
+    # Match complete easypost api key values without consuming adjacent identifiers.
+    ("easypost_api_key", "EasyPost API key", re.compile(
+        r"(?<![A-Za-z0-9_.-])EZ(?:AK|TK)[A-Za-z0-9]{54}(?![A-Za-z0-9_.-])"
+    )),
     ("stripe_live_key", "Stripe live secret or restricted key", re.compile(r"\b(?:sk|rk)_live_[A-Za-z0-9]{16,}\b")),
     # Webhook signing secrets authenticate inbound Stripe events and are
     # sensitive even in test mode; unlike pk_ keys they are not publishable.
