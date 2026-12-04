@@ -47,7 +47,7 @@ Higher trust, then more evidence, then more recent wins.
 - When `use_llm=True` (default), an LLM call (`_llm_contradiction`) adjudicates whether a stronger peer is logically incompatible. Invalid or unavailable responses fall through.
 - Deterministic fallback: a stronger peer whose text differs and whose trust is at least 0.15 higher, while the candidate's own trust is below 0.6.
 
-**Known limitations:** LLM path can be unavailable; the deterministic fallback is intentionally conservative. Related open issues: #38, #39, #40.
+**Known limitations:** LLM path can be unavailable; the deterministic fallback is intentionally conservative. Related issues: #39, #40.
 
 **Outcome:**
 - Block: "Contradiction: ..." or "Contradicted by a better-supported memory: ..."
