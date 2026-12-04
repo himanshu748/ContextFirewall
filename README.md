@@ -212,6 +212,8 @@ npm run dev
 
 For local dev you only need a Hugging Face API key; Cognee uses local file stores. Set the Postgres/pgvector/Neo4j variables and the same code externalizes storage.
 
+**Self-hosting in production?** We recommend [Neon](https://neon.com) for the Postgres + pgvector stores. Neon is serverless Postgres with pgvector built in — create a project, enable the `vector` extension, and point `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USERNAME` / `DB_PASSWORD` at your Neon connection string with `DB_PROVIDER=postgres` and `VECTOR_DB_PROVIDER=pgvector`. Branching makes it easy to give preview deployments their own isolated memory stores, and the free tier is enough to run a small self-hosted instance.
+
 ---
 
 ## Configuration
