@@ -295,14 +295,16 @@ Everything **downstream of those inputs is real system output**: the verdicts, t
 - **Backend unit tests** (`backend/tests/`) run offline and are executed by [CI](.github/workflows/ci.yml) on every pull request.
 - Production runs on managed stores: `/health` reports `graph: neo4j`, `relational: postgres`, `vector: pgvector`.
 
+---
+
 ## Roadmap
 
-Near-term priorities tracked in issues:
+- **Trust re-weighting over time** — reinforce memories that prove correct, decay those that don't.
+- **Continuous auto-recording** of live agent sessions, instead of explicit `remember` calls.
+- **Cross-session accumulating memory** with the firewall governing the growing graph.
+- **Managed Cognee Cloud** as a hosting option alongside self-host.
 
-- More secret detectors and stricter redaction previews
-- Stronger contradiction adjudication and better peer clustering
-- Console UX polish (session replay, Connect view)
-- MCP registry packaging and hosted endpoint discovery
+---
 
 ## Contributing
 
