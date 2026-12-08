@@ -141,6 +141,12 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
         r"(?<![A-Za-z0-9_-])[0-9a-fA-F]{32}-us[0-9]{1,3}(?![A-Za-z0-9_-])"
     )),
     ("aws_access_key", "AWS access key id", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
+    # SigV4 presigned URL query signatures confer temporary access to S3
+    # objects. They are hex-only and evade the mixed-class entropy fallback.
+    # Keep the query parameter name visible, masking the exact signature value.
+    ("aws_presigned_signature", "AWS SigV4 presigned URL signature", re.compile(
+        r"(?i)(?<=X-Amz-Signature=)[0-9a-f]{64}(?![A-Za-z0-9_%])"
+    )),
 
     # Match complete azure devops personal access token values without consuming adjacent identifiers.
     ("azure_devops_pat", "Azure DevOps personal access token", re.compile(
