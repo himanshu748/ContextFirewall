@@ -54,6 +54,20 @@ def _is_discord_bot_token(candidate: str) -> bool:
 # (kind, human label, regex). The optional last capture group, when present,
 # isolates the secret value to redact (vs. the whole match).
 _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
+    # Age identities are private Bech32 keys, not PEM. Match only complete identities.
+    ("age_identity_private_key", "age identity private key", re.compile(
+        r"(?<![A-Za-z0-9_.-])AGE-SECRET-KEY-1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58}(?![A-Za-z0-9_.-])"
+    )),
+    # Postman PMAK credentials with two hexadecimal segments; use bounded complete-token matches to avoid partial redaction.
+    ("postman_api_key", "Postman API key", re.compile(
+        r"(?<![A-Za-z0-9_-])PMAK-[0-9a-fA-F]{24}-[0-9a-fA-F]{34}(?![A-Za-z0-9_-])"
+    )),
+    # Netlify's 2023 token formats use five nf*- families in a 40-character
+    # envelope (four-character prefix and 36 opaque characters). Reject adjacent
+    # identifier characters rather than masking a partial credential.
+    ("netlify_access_token", "Netlify authentication token", re.compile(
+        r"(?<![A-Za-z0-9_-])nf[pcoub]_[A-Za-z0-9_-]{36}(?![A-Za-z0-9_-])"
+    )),
     ("huggingface_token", "Hugging Face token", re.compile(r"\bhf_[A-Za-z0-9]{16,}\b")),
     # Google OAuth 2.0 client secrets have a recognizable GOCSPX- prefix
     # and 28 opaque URL-safe characters. Match complete tokens only.
@@ -107,14 +121,37 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     ("databricks_pat", "Databricks personal access token", re.compile(
         r"(?<![A-Za-z0-9_-])dapi[0-9a-fA-F]{32}(?![A-Za-z0-9_-])"
     )),
+    # Require complete token boundaries to avoid leaking partial dynatrace api token values.
+    ("dynatrace_api_token", "Dynatrace API token", re.compile(
+        r"(?<![A-Za-z0-9_.-])dt0[A-Za-z]\d{2}\.[A-Z0-9]{24}\.[A-Z0-9]{64}(?![A-Za-z0-9_.-])"
+    )),
     # Doppler documents exact formats for CLI, personal, service, service
     # account, identity, SCIM and audit tokens. For service tokens, the
     # optional 2–35-character environment segment precedes the secret.
     ("doppler_auth_token", "Doppler authentication token", re.compile(
         r"(?<![A-Za-z0-9_.-])dp\.(?:(?:ct|pt|sa|said|scim|audit)\.|st\.(?:[a-z0-9_-]{2,35}\.)?)[A-Za-z0-9]{40,44}(?![A-Za-z0-9_.-])"
     )),
+    # Match entire brevo api key values; avoid adjacent identifier characters.
+    ("brevo_api_key", "Brevo API key", re.compile(
+        r"(?<![A-Za-z0-9_-])xkeysib-[0-9a-fA-F]{64}-[A-Za-z0-9]{16}(?![A-Za-z0-9_-])"
+    )),
+    # Mailchimp Marketing API keys carry a data-center suffix (-usN) and
+    # grant account access. A bare 32-character hex string is not sufficient.
+    ("mailchimp_api_key", "Mailchimp Marketing API key", re.compile(
+        r"(?<![A-Za-z0-9_-])[0-9a-fA-F]{32}-us[0-9]{1,3}(?![A-Za-z0-9_-])"
+    )),
     ("aws_access_key", "AWS access key id", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
+    # SigV4 presigned URL query signatures confer temporary access to S3
+    # objects. They are hex-only and evade the mixed-class entropy fallback.
+    # Keep the query parameter name visible, masking the exact signature value.
+    ("aws_presigned_signature", "AWS SigV4 presigned URL signature", re.compile(
+        r"(?i)(?<=X-Amz-Signature=)[0-9a-f]{64}(?![A-Za-z0-9_%])"
+    )),
 
+    # Match complete azure devops personal access token values without consuming adjacent identifiers.
+    ("azure_devops_pat", "Azure DevOps personal access token", re.compile(
+        r"(?<![A-Za-z0-9_-])[A-Za-z0-9]{75}AZDO[A-Za-z0-9]{5}(?![A-Za-z0-9_-])"
+    )),
     # Canonical database-client environment variables omit ordinary PASSWORD
     # suffix delimiters. Mask low-entropy and quoted values through line end.
     ("service_password_env", "service password environment variable", re.compile(
@@ -124,16 +161,32 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
         r"|([^\s\"',;]+))"
     )),
 
+    # Match complete inngest signing key values without consuming adjacent identifiers.
+    ("inngest_signing_key", "Inngest signing key", re.compile(
+        r"(?<![A-Za-z0-9_-])signkey-(?:prod|test|dev)-[a-fA-F0-9]{64}(?![A-Za-z0-9_-])"
+    )),
     ("google_api_key", "Google API key", re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b")),
+    # Require complete token boundaries to avoid leaking partial bitbucket api token values.
+    ("bitbucket_api_token", "Bitbucket API token", re.compile(
+        r"(?<![A-Za-z0-9_-])ATATT3xFfGF0[A-Za-z0-9_-]{171}=[0-9A-F]{8}(?![A-Za-z0-9_=-])"
+    )),
     # Includes classic/OAuth/App credentials and fine-grained personal access tokens.
     ("github_token", "GitHub token", re.compile(
         r"(?<![A-Za-z0-9_])(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,})(?![A-Za-z0-9_])"
+    )),
+    # Match complete jfrog artifactory credential values without consuming adjacent identifiers.
+    ("jfrog_artifactory_credential", "JFrog Artifactory credential", re.compile(
+        r"(?<![A-Za-z0-9_.-])(?:AKCp[A-Za-z0-9]{69}|cmVmd[A-Za-z0-9]{59})(?![A-Za-z0-9_.-])"
     )),
     ("gitlab_token", "GitLab access token", re.compile(r"\bglpat-[A-Za-z0-9_-]{20,}\b")),
     # Legacy GitLab CI job tokens use glcbt- without dots. JWT-format job
     # tokens are handled by the JWT rule below; do not mask just their prefix.
     ("gitlab_ci_job_token", "GitLab CI/CD job token", re.compile(
         r"(?<![A-Za-z0-9_-])glcbt-[A-Za-z0-9_-]{20,128}(?![A-Za-z0-9_.-])"
+    )),
+    # Detect complete gitlab legacy runner registration token values without partial matches.
+    ("gitlab_legacy_runner_registration_token", "GitLab legacy runner registration token", re.compile(
+        r"(?<![A-Za-z0-9_-])GR1348941[A-Za-z0-9_-]{20}(?![A-Za-z0-9_-])"
     )),
     # GitLab runner authentication tokens use glrt- (or glrtr- via legacy registration).
     # Devise.friendly_token produces URL-safe Base64: both "_" and "-" are valid.
@@ -156,6 +209,10 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
         r"(?<![A-Za-z0-9_-])sb_secret_[A-Za-z0-9_-]{24,128}(?![A-Za-z0-9_-])"
     )),
 
+    # Match complete openshift user token values; do not mask adjacent identifiers.
+    ("openshift_user_token", "OpenShift user token", re.compile(
+        r"(?<![A-Za-z0-9_-])sha256~[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])"
+    )),
     # Telegram bot IDs can require up to 52 bits (16 decimal digits).
     # Keep the /bot API path prefix outside the redacted credential.
     ("telegram_bot_token", "Telegram bot token", re.compile(
@@ -163,8 +220,16 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     )),
     # Shopify Admin API online and offline access tokens use the shpat_ prefix.
     # Exclude adjacent identifier characters to avoid redacting partial values.
+    # Match entire shopify legacy app token values; avoid adjacent identifier characters.
+    ("shopify_legacy_token", "Shopify legacy app token", re.compile(
+        r"(?<![A-Za-z0-9_])(?:shpca|shpss)_[0-9a-fA-F]{32}(?![A-Za-z0-9_])"
+    )),
     ("shopify_access_token", "Shopify Admin API access token", re.compile(
         r"(?<![A-Za-z0-9_])shpat_[A-Za-z0-9]{32}(?![A-Za-z0-9_])"
+    )),
+    # Require complete token boundaries to avoid leaking partial shippo api token values.
+    ("shippo_api_token", "Shippo API token", re.compile(
+        r"(?<![A-Za-z0-9_])shippo_(?:live|test)_[a-fA-F0-9]{40}(?![A-Za-z0-9_])"
     )),
     # The legacy three-segment bot format starts with a base64url snowflake.
     # Validate the decoded ID to avoid redacting unrelated dotted identifiers.
@@ -204,6 +269,10 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     ("cloudflare_api_credential", "Cloudflare API credential", re.compile(
         r"(?<![A-Za-z0-9_-])(?:cfk|cfut|cfat)_[A-Za-z0-9]{40}[0-9a-fA-F]{8}(?![A-Za-z0-9_-])"
     )),
+    # Match entire 1password account secret key values; avoid adjacent identifier characters.
+    ("onepassword_account_secret_key", "1Password account Secret Key", re.compile(
+        r"(?<![A-Za-z0-9_.-])A3-[A-Z0-9]{6}-(?:[A-Z0-9]{11}|[A-Z0-9]{6}-[A-Z0-9]{5})-[A-Z0-9]{5}-[A-Z0-9]{5}-[A-Z0-9]{5}(?![A-Za-z0-9_.-])"
+    )),
     # 1Password service-account tokens are long, base64-encoded credentials;
     # the ops_eyJ prefix and 250-char minimum avoid broad false positives.
     ("onepassword_service_account_token", "1Password service account token", re.compile(
@@ -218,6 +287,10 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     ("hashicorp_vault_token", "HashiCorp Vault token", re.compile(
         r"(?<![A-Za-z0-9._-])hv[sbr]\.[A-Za-z0-9_-]{24,128}(?![A-Za-z0-9_-])"
     )),
+    # Match complete terraform cloud api token values; do not mask adjacent identifiers.
+    ("terraform_cloud_api_token", "Terraform Cloud API token", re.compile(
+        r"(?<![A-Za-z0-9_-])[A-Za-z0-9]{14}\.atlasv1\.[A-Za-z0-9_-]{60,70}(?![A-Za-z0-9_-])"
+    )),
     # Tailscale documents these five typed key prefixes. Match the modern
     # two-component key format to avoid mistaking prose for a credential.
     ("tailscale_token", "Tailscale API, auth, or integration key", re.compile(
@@ -225,6 +298,10 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
         r"[A-Za-z0-9]{8,32}-[A-Za-z0-9]{12,128}(?![A-Za-z0-9_-])"
     )),
 
+    # Match complete pulumi cloud access token values; do not mask adjacent identifiers.
+    ("pulumi_access_token", "Pulumi Cloud access token", re.compile(
+        r"(?<![A-Za-z0-9_-])pul-[0-9a-f]{40}(?![A-Za-z0-9_-])"
+    )),
     # PostHog's private/personal, secret, OAuth access, and refresh token
     # prefixes are sensitive. The phc_ project ingestion key is public.
     ("posthog_secret_token", "PostHog private API token", re.compile(
@@ -245,14 +322,26 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     ("azure_storage_account_key", "Azure Storage account key", re.compile(
         r"(?i)(?<![A-Za-z0-9_])AccountKey\s*=\s*([A-Za-z0-9+/]{86}==)(?![A-Za-z0-9+/=])"
     )),
+    # Match complete mapbox secret access token values; do not mask adjacent identifiers.
+    ("mapbox_secret_token", "Mapbox secret access token", re.compile(
+        r"(?<![A-Za-z0-9_.-])sk\.eyJ[A-Za-z0-9_-]{16,1024}\.[A-Za-z0-9_-]{20,256}(?![A-Za-z0-9_-])"
+    )),
     # NVIDIA NGC API keys have a distinct nvapi- prefix. Bound the opaque
     # payload to prevent matching prose identifiers or oversized partial keys.
     ("nvidia_ngc_api_key", "NVIDIA NGC API key", re.compile(
         r"(?<![A-Za-z0-9_-])nvapi-[A-Za-z0-9_-]{24,256}(?![A-Za-z0-9_-])"
     )),
+    # Match entire sonarqube api token values; avoid adjacent identifier characters.
+    ("sonarqube_api_token", "SonarQube API token", re.compile(
+        r"(?<![A-Za-z0-9_])sq[uap]_[0-9a-f]{40}(?![A-Za-z0-9_])"
+    )),
     # SendGrid API keys contain two base64url segments of fixed lengths.
     ("sendgrid_api_key", "SendGrid API key", re.compile(r"(?<![A-Za-z0-9_-])SG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])")),
     ("npm_token", "npm access token", re.compile(r"(?<![A-Za-z0-9_])npm_[A-Za-z0-9]{36}(?![A-Za-z0-9])")),
+    # Require complete token boundaries to avoid leaking partial rubygems api key values.
+    ("rubygems_api_key", "RubyGems API key", re.compile(
+        r"(?<![A-Za-z0-9_])rubygems_[a-fA-F0-9]{48}(?![A-Za-z0-9_])"
+    )),
     # Figma PATs are commonly emitted with a figd_ prefix. Figma does not
     # publish a fixed token shape, so treat the 40–200 character payload as a
     # conservative redaction heuristic, not a token validity check.
@@ -279,6 +368,10 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     )),
     # PyPI's secret-reporting API documents at least 85 base64url characters after pypi-.
     ("pypi_token", "PyPI API token", re.compile(r"(?<![A-Za-z0-9_-])pypi-[A-Za-z0-9_-]{85,}(?![A-Za-z0-9_-])")),
+    # Match complete heroku api key v2 values without consuming adjacent identifiers.
+    ("heroku_api_key_v2", "Heroku API key v2", re.compile(
+        r"(?<![A-Za-z0-9_-])HRKU-AA[A-Za-z0-9_-]{58}(?![A-Za-z0-9_-])"
+    )),
     # Vercel's 2026 token formats have distinct typed prefixes. The bounded
     # opaque-body heuristic is not a validator for every possible key length.
     ("vercel_credential", "Vercel API credential", re.compile(
@@ -286,6 +379,10 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     )),
     # Public pk_live_ keys are intentionally excluded; only live secret or
     # restricted keys should block a memory.
+    # Match complete easypost api key values without consuming adjacent identifiers.
+    ("easypost_api_key", "EasyPost API key", re.compile(
+        r"(?<![A-Za-z0-9_.-])EZ(?:AK|TK)[A-Za-z0-9]{54}(?![A-Za-z0-9_.-])"
+    )),
     ("stripe_live_key", "Stripe live secret or restricted key", re.compile(r"\b(?:sk|rk)_live_[A-Za-z0-9]{16,}\b")),
     # Webhook signing secrets authenticate inbound Stripe events and are
     # sensitive even in test mode; unlike pk_ keys they are not publishable.
@@ -314,6 +411,12 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
             r"[\s\S]*?(?:-----END (?P=key_type)-----|\Z)"
         ),
     ),
+    # HTTP(S) URL userinfo ends at the LAST @ before /, ? or #. The username
+    # may be empty, and passwords may contain additional ':' or '@' separators.
+    # Mask scheme and userinfo together, retaining the host, port and path.
+    ("http_url_password", "HTTP URL containing embedded credentials", re.compile(
+        r"(?i)(?<![A-Za-z0-9._-])https?://[^\s/:?#]*:[^\s/?#]+@"
+    )),
     # Even a one-character password in a database URI is a credential.
     (
         "service_uri_password",
@@ -329,7 +432,9 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
         "connection_uri_password",
         "database connection URI with inline password",
         re.compile(
-            r"\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|neo4j(?:\+s|\+ssc)?|bolt(?:\+s)?)"
+            # SQLAlchemy appends +driver to PostgreSQL, MySQL and SQL Server
+            # schemes. Such URLs still carry inline passwords and must be redacted.
+            r"\b(?:postgres(?:ql)?(?:\+[a-z][a-z0-9_]{0,31})?|mysql(?:\+[a-z][a-z0-9_]{0,31})?|mssql(?:\+[a-z][a-z0-9_]{0,31})?|mongodb(?:\+srv)?|redis|neo4j(?:\+s|\+ssc)?|bolt(?:\+s)?)"
             r"://[^\s:@/]+:([^\s:@/]{1,})@",
             re.IGNORECASE,
         ),
@@ -341,14 +446,16 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
             # Allow provider prefixes such as TWILIO_AUTH_TOKEN and DB_PASSWORD;
             # the sensitive suffix must still be a whole identifier component.
             r"(?i)(?<![A-Za-z0-9_])(?:[A-Za-z][A-Za-z0-9]*[_-])*"
-            r"(?:password|passwd|pwd|secret[_-]?access[_-]?key|secret|api[_-]?(?:key|token)|access[_-]?token|auth[_-]?token|refresh[_-]?token|session[_-]?token|client[_-]?secret)\b"
+            r"(?:password|passwd|pwd|secret[_-]?access[_-]?key|secret[_-]?key|signing[_-]?key|encryption[_-]?key|secret|api[_-]?(?:key|token)|access[_-]?token|auth[_-]?token|refresh[_-]?token|session[_-]?token|(?:github|gitlab|slack|hf|npm)[_-]token|client[_-]?secret)\b"
             # Quoted secrets may contain spaces or escaped quotes. Mask the
             # entire value, including truncated end-of-line captures; otherwise
             # only the first word is removed and later words remain exposed.
             # A dangling escape is also secret data, but line endings must survive.
-            r"\s*[:=]\s*(?:\"((?:\\[^\r\n]|\\(?=\r?$)|[^\"\\\r\n])+)(?:\"|(?=\r?$))"
+            # Keep separators and values on the same line; \s also matches CR/LF.
+            # Otherwise a blank assignment can redact ordinary text below it.
+            r"[ \t]*[:=][ \t]*(?:\"((?:\\[^\r\n]|\\(?=\r?$)|[^\"\\\r\n])+)(?:\"|(?=\r?$))"
             r"|'((?:\\[^\r\n]|\\(?=\r?$)|[^'\\\r\n])+)(?:'|(?=\r?$))"
-            r"|([^\s\"',;]{8,}))",
+            r"|([^\s\"',;]{1,}))",
             re.MULTILINE,
         ),
     ),
@@ -424,9 +531,12 @@ def find_secrets(text: str, *, entropy_threshold: float = 4.2) -> List[SecretFin
                 # Keep the broad match for partial overlaps to hide any suffix.
                 if m.span(m.lastindex) in named_value_spans:
                     continue
-            # The SAS URL is only context: mask the captured signature value.
+            # A URL prefix inflates the apparent length of even a short password.
+            # Never show its suffix in a diagnostic preview. The SAS URL is only
+            # context: mask the captured signature value.
+            preview = "***" if kind == "http_url_password" else _redact(value)
             span = m.span("secret") if kind == "azure_sas_signature" else m.span()
-            findings.append(SecretFinding(kind, label, _redact(value), *span))
+            findings.append(SecretFinding(kind, label, preview, *span))
             spans.append(span)
 
     # The named patterns may overlap, and they are visited in pattern order

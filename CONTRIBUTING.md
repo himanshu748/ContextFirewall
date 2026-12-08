@@ -24,7 +24,8 @@ By participating you agree to follow our [Code of Conduct](CODE_OF_CONDUCT.md).
 - **Report a bug** with the [bug report form](https://github.com/himanshu748/ContextFirewall/issues/new?template=bug_report.yml).
 - **Propose a feature** (a new check, MCP tool, or integration) with the
   [feature request form](https://github.com/himanshu748/ContextFirewall/issues/new?template=feature_request.yml).
-- **Improve the docs**: README, `mcp/README.md`, `.env.example`, or this guide.
+- **Improve the docs**: README, `mcp/README.md`, `.env.example`, or this guide. See the
+  [architecture deep-dive](docs/ARCHITECTURE.md) and [firewall checks reference](docs/CHECKS.md).
 - **Pick up an open issue** and send a pull request.
 - **Try it in your agent** (Claude Code, Cursor, Windsurf, Cline) and tell us what broke or was confusing.
 
@@ -58,6 +59,7 @@ frontend/                Next.js 14 + Tailwind console (graph, session replay, C
 mcp/                     Standalone stdio MCP package (`uvx contextfirewall-mcp`) that calls the REST API
 supabase/migrations/     Auth tables, API keys, and RLS lockdown for the hosted deployment
 server.json              MCP registry manifest
+docs/                    Architecture and checks reference (ARCHITECTURE.md, CHECKS.md)
 ```
 
 The REST API and the hosted MCP server share one firewall/Cognee core, so logic belongs in

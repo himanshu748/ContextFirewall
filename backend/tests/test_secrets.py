@@ -14,6 +14,26 @@ from unittest.mock import patch
 from app.firewall.secrets import find_secrets, has_secret, redact_text, redacted_kinds, label_for_kind
 
 
+def test_redacts_sqlalchemy_driver_uri_passwords():
+    # Use a two-character synthetic password to avoid the entropy fallback.
+    # SQLAlchemy dialect+driver schemes must not bypass the URI detector.
+    for scheme in (
+        "postgresql+psycopg2", "postgresql+psycopg", "postgresql+asyncpg",
+        "mysql+pymysql", "mysql+mysqlconnector", "mssql+pyodbc", "mssql+pymssql",
+    ):
+        uri = f"{scheme}://app:pw@database.example/clinical"
+        raw = f"Connection: {uri}"
+        findings = find_secrets(raw)
+        assert [f.kind for f in findings] == ["connection_uri_password"], scheme
+        masked = redact_text(raw)
+        assert masked == "Connection: «REDACTED:connection_uri_password»database.example/clinical"
+        assert "app:pw@" not in masked
+        assert not has_secret(masked)
+
+    # Driver delimiters without userinfo are not credentials.
+    assert not has_secret("postgresql+psycopg2://database.example/clinical")
+
+
 def test_named_and_high_entropy_spans_scale_without_quadratic_overlap_scans():
     # A malicious memory can contain thousands of credential-shaped strings.
     # Named tokens must not be double-counted by the generic entropy fallback.
@@ -1603,6 +1623,59 @@ def test_short_secrets_never_expose_prefix_suffix_or_length():
     # The legacy preview remains available at the documented 20-char boundary.
     with patch.dict(os.environ, {"CF_REDACTION_PREVIEW": "prefix+suffix"}):
         assert find_secrets("password=" + "A" * 20)[0].redacted == "AAAA…AAA (20 chars)"
+
+
+def test_unquoted_short_secret_assignments_are_not_leaked():
+    # Explicitly named credentials are sensitive even below eight characters.
+    for name, value in (
+        ("password", "x"),
+        ("DB_PASSWORD", "12"),
+        ("api_key", "abc"),
+        ("TWILIO_AUTH_TOKEN", "1234567"),
+        ("client_secret", "0"),
+    ):
+        raw = f"{name}={value}"
+        findings = find_secrets(raw)
+        assert len(findings) == 1, raw
+        assert findings[0].kind == "secret_assignment"
+        assert findings[0].redacted == "***"
+        assert redact_text(raw) == "«REDACTED:secret_assignment»"
+        assert not has_secret(redact_text(raw))
+
+    # Adjacent non-secret identifier components must remain unchanged.
+    for ordinary in ("PASSWORD_HINT=x", "NOT_A_PASSWORD_FIELD=y", "API_KEY_NAME=abc"):
+        assert not has_secret(ordinary), ordinary
+
+
+def test_empty_unquoted_secret_assignments_preserve_following_line():
+    # Empty assignments must never consume ordinary text across LF or CRLF.
+    for newline in ("\n", "\r\n"):
+        for empty_line in ("password=", "DB_PASSWORD = ", "client_secret:\t"):
+            raw = empty_line + newline + "ordinary text"
+            assert find_secrets(raw) == [], repr(raw)
+            assert not has_secret(raw), repr(raw)
+            assert redact_text(raw) == raw
+
+        # Neither the separator nor a value may be split onto another line.
+        assert not has_secret("password" + newline + "=12")
+
+
+def test_short_unquoted_secret_assignments_preserve_following_line():
+    marker = "«REDACTED:secret_assignment»"
+    for newline in ("\n", "\r\n"):
+        for assignment in ("password=x", "DB_PASSWORD = 12", "client_secret:\t0"):
+            raw = "before" + newline + assignment + newline + "ordinary text"
+            findings = find_secrets(raw)
+            assert len(findings) == 1, repr(raw)
+            assert findings[0].kind == "secret_assignment"
+            assert findings[0].start == len("before" + newline)
+            assert findings[0].end == len("before" + newline + assignment)
+            assert redact_text(raw) == "before" + newline + marker + newline + "ordinary text"
+
+        # Consecutive assignments should each redact without consuming a newline.
+        raw = "password=12" + newline + "api_key=abc"
+        assert len(find_secrets(raw)) == 2
+        assert redact_text(raw) == marker + newline + marker
 
 
 # --- negatives: should NOT be flagged ----------------------------------------
