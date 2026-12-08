@@ -140,6 +140,8 @@ See [`backend/app/firewall/secrets.py`](backend/app/firewall/secrets.py) for the
 
 ## Architecture
 
+See the detailed [architecture deep-dive](docs/ARCHITECTURE.md) and [firewall checks reference](docs/CHECKS.md).
+
 ```
 Claude Code · Cursor · Windsurf · Cline · any MCP client
                           │
