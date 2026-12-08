@@ -220,6 +220,10 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     )),
     # Shopify Admin API online and offline access tokens use the shpat_ prefix.
     # Exclude adjacent identifier characters to avoid redacting partial values.
+    # Match entire shopify legacy app token values; avoid adjacent identifier characters.
+    ("shopify_legacy_token", "Shopify legacy app token", re.compile(
+        r"(?<![A-Za-z0-9_])(?:shpca|shpss)_[0-9a-fA-F]{32}(?![A-Za-z0-9_])"
+    )),
     ("shopify_access_token", "Shopify Admin API access token", re.compile(
         r"(?<![A-Za-z0-9_])shpat_[A-Za-z0-9]{32}(?![A-Za-z0-9_])"
     )),
