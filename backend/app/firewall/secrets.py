@@ -54,6 +54,10 @@ def _is_discord_bot_token(candidate: str) -> bool:
 # (kind, human label, regex). The optional last capture group, when present,
 # isolates the secret value to redact (vs. the whole match).
 _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
+    # New Relic user (NRAK-) and Insights insert (NRII-) credentials; use bounded complete-token matches to avoid partial redaction.
+    ("newrelic_api_key", "New Relic API key", re.compile(
+        r"(?<![A-Za-z0-9_-])(?:NRAK-[A-Za-z0-9]{27}|NRII-[A-Za-z0-9]{27,32})(?![A-Za-z0-9_-])"
+    )),
     # Age identities are private Bech32 keys, not PEM. Match only complete identities.
     ("age_identity_private_key", "age identity private key", re.compile(
         r"(?<![A-Za-z0-9_.-])AGE-SECRET-KEY-1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58}(?![A-Za-z0-9_.-])"
