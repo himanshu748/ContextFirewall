@@ -369,10 +369,22 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     ("http_cookie_header", "HTTP cookie header", re.compile(
         r"(?im)^[ \t]*(?:Cookie|Set-Cookie)[ \t]*:[ \t]*[^=;\r\n \t]+=[^\r\n]+"
     )),
+    # npmrc is parsed as INI: values may be quoted, include whitespace and
+    # punctuation, or escape inline # / ; comment delimiters. Consume the
+    # complete value rather than masking just a credential-shaped prefix.
+    # A missing closing quote is treated conservatively through end of line.
+    ("npmrc_auth", "npm registry authentication credential", re.compile(
+        r"(?im)(?<![A-Za-z0-9_])_(?:authToken|password)[ \t]*=[ \t]*"
+        r"(?P<npmrc_value>(?:"
+        r'"(?:\\[^\r\n]|\\(?=\r?$)|[^"\\\r\n])*(?:"|(?=\r?$))'
+        r"|'(?:\\[^\r\n]|\\(?=\r?$)|[^'\\\r\n])*(?:'|(?=\r?$))"
+        r"|(?:\\[^\r\n]|[^\\;#\r\n])+?"
+        r"))(?=[ \t]*(?:[;#]|\r?$))"
+    )),
     # An Authorization header is itself a credential-bearing context, even
     # if its opaque value is too short or predictable for entropy detection.
     ("http_authorization_header", "HTTP authorization header", re.compile(
-        r"(?im)^[ \t]*(?:Proxy-)?Authorization[ \t]*:[ \t]*(?:Bearer|Basic|Token)[ \t]+\S[^\r\n]*"
+        r"(?im)^[ \t]*(?:Proxy-)?Authorization[ \t]*:[ \t]*(?:Bearer|Basic|Token)[ \t]+(?P<authorization_value>\S[^\r\n]*)"
     )),
     # Require complete token boundaries to avoid leaking partial rubygems api key values.
     ("rubygems_api_key", "RubyGems API key", re.compile(
@@ -500,6 +512,10 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
 # Typed redaction markers are inert when encountered on a later scan.
 _MARKER_RE = re.compile(r"«REDACTED:([A-Za-z0-9_]+)»")
 
+# npm expands whole environment references, with or without surrounding quotes.
+# These are configuration indirections, not embedded credentials.
+_NPMRC_ENV_REF_RE = re.compile(r"\$\{[^{}\r\n]+\}\Z")
+
 # Long mixed-class token for the entropy fallback.
 _TOKEN_RE = re.compile(r"[A-Za-z0-9+/_\-]{32,}")
 # PostHog phc_ project ingestion keys are public. Only exempt the complete
@@ -555,9 +571,23 @@ def find_secrets(text: str, *, entropy_threshold: float = 4.2) -> List[SecretFin
                 continue
             if kind == "telegram_bot_token" and int(m.group(0).split(":", 1)[0]) >= (1 << 52):
                 continue
-            # The secret_assignment pattern has separate capture groups for
-            # quoted and unquoted values. Use whichever group matched.
-            value = m.group(m.lastindex) if m.lastindex else m.group(0)
+            if kind == "http_authorization_header":
+                value = m.group("authorization_value")
+                # A typed marker left after a precise token was redacted is inert;
+                # marker plus any suffix remains sensitive.
+                if _MARKER_RE.fullmatch(value):
+                    continue
+            elif kind == "npmrc_auth":
+                value = m.group("npmrc_value")
+                # npm permits bare, single-quoted and double-quoted references.
+                if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+                    value = value[1:-1]
+                if not value.strip() or _NPMRC_ENV_REF_RE.fullmatch(value):
+                    continue
+            else:
+                # The secret_assignment pattern has separate capture groups for
+                # quoted and unquoted values. Use whichever group matched.
+                value = m.group(m.lastindex) if m.lastindex else m.group(0)
             # An existing typed marker is not a new secret, even when labelled.
             # Only skip a complete marker; marker plus a suffix stays sensitive.
             if kind == "secret_assignment":
@@ -574,6 +604,23 @@ def find_secrets(text: str, *, entropy_threshold: float = 4.2) -> List[SecretFin
             span = m.span("secret") if kind == "azure_sas_signature" else m.span()
             findings.append(SecretFinding(kind, label, preview, *span))
             spans.append(span)
+
+    # A precise credential inside an Authorization header wins over the broad
+    # header rule. Otherwise one credential is reported as two overlapping
+    # findings; the non-credential scheme/prefix left behind is not sensitive.
+    if any(f.kind == "http_authorization_header" for f in findings):
+        kept: list[SecretFinding] = []
+        kept_spans: list[tuple[int, int]] = []
+        precise = [f for f in findings if f.kind != "http_authorization_header"]
+        for finding, span in zip(findings, spans):
+            if finding.kind == "http_authorization_header" and any(
+                finding.start <= other.start and other.end <= finding.end for other in precise
+            ):
+                continue
+            kept.append(finding)
+            kept_spans.append(span)
+        findings = kept
+        spans = kept_spans
 
     # The named patterns may overlap, and they are visited in pattern order
     # rather than text order. Sort once, then sweep in input order alongside
