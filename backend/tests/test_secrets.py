@@ -14,6 +14,26 @@ from unittest.mock import patch
 from app.firewall.secrets import find_secrets, has_secret, redact_text, redacted_kinds, label_for_kind
 
 
+def test_redacts_sqlalchemy_driver_uri_passwords():
+    # Use a two-character synthetic password to avoid the entropy fallback.
+    # SQLAlchemy dialect+driver schemes must not bypass the URI detector.
+    for scheme in (
+        "postgresql+psycopg2", "postgresql+psycopg", "postgresql+asyncpg",
+        "mysql+pymysql", "mysql+mysqlconnector", "mssql+pyodbc", "mssql+pymssql",
+    ):
+        uri = f"{scheme}://app:pw@database.example/clinical"
+        raw = f"Connection: {uri}"
+        findings = find_secrets(raw)
+        assert [f.kind for f in findings] == ["connection_uri_password"], scheme
+        masked = redact_text(raw)
+        assert masked == "Connection: «REDACTED:connection_uri_password»database.example/clinical"
+        assert "app:pw@" not in masked
+        assert not has_secret(masked)
+
+    # Driver delimiters without userinfo are not credentials.
+    assert not has_secret("postgresql+psycopg2://database.example/clinical")
+
+
 def test_named_and_high_entropy_spans_scale_without_quadratic_overlap_scans():
     # A malicious memory can contain thousands of credential-shaped strings.
     # Named tokens must not be double-counted by the generic entropy fallback.
@@ -30,6 +50,109 @@ def test_named_and_high_entropy_spans_scale_without_quadratic_overlap_scans():
     assert redacted.count("«REDACTED:huggingface_token»") == 3_000
     assert redacted.count("«REDACTED:high_entropy_token»") == 3_000
 
+
+def test_circleci_personal_and_project_tokens_are_fully_redacted():
+    # Matches CircleCI's published UUID + 40-hex suffix shape; fake values.
+    uid = "ULUhR6rJLxYbyzyrP19iMZ"
+    for prefix in ("CCIPAT", "CCIPRJ"):
+        token = f"{prefix}_{uid}_" + "a1b2c3d4" * 5
+        text = f"CircleCI credential: {token}"
+        findings = find_secrets(text)
+        assert len(findings) == 1
+        assert findings[0].kind == "circleci_api_token"
+        assert findings[0].label == "CircleCI API token"
+        masked = redact_text(text)
+        assert masked == "CircleCI credential: «REDACTED:circleci_api_token»"
+        assert token not in masked
+        assert redacted_kinds(masked) == ["circleci_api_token"]
+        assert not has_secret(masked)
+    assert label_for_kind("circleci_api_token") == "CircleCI API token"
+
+
+def test_circleci_token_near_misses_do_not_match_partial_credentials():
+    uid = "ULUhR6rJLxYbyzyrP19iMZ"
+    token = "CCIPAT_" + uid + "_" + "a1b2c3d4" * 5
+    for ordinary in (
+        "CCIPAT_ is CircleCI's personal token prefix",
+        "CCIPAT_" + uid + "_" + "a1b2c3d4" * 4,
+        "CCIPAT_" + uid + "_" + "z" * 40,
+        "prefix_" + token,
+        token + "_suffix",
+        "CCIPAT_" + uid + "0_" + "a1b2c3d4" * 5,
+    ):
+        assert all(f.kind != "circleci_api_token" for f in find_secrets(ordinary)), ordinary[:80]
+
+
+def test_google_oauth_client_secrets_are_classified_and_fully_redacted():
+    token = "GOCSPX-" + "Ab3x" * 7  # Synthetic, never an issued credential.
+    # A complete named match wins over the generic assignment detector,
+    # preserving the surrounding label and yielding a provider-specific marker.
+    for raw in (
+        token,
+        f"client secret: {token} here",
+        f"client_secret={token}",
+        f"CLIENT_SECRET='{token}'",
+        f'client_secret="{token}"',
+        f'{{"client_secret": "{token}"}}',
+        f'"{token}"',
+    ):
+        findings = find_secrets(raw)
+        assert [f.kind for f in findings] == ["google_oauth_client_secret"]
+        assert [f.label for f in findings] == ["Google OAuth client secret"]
+        assert [(f.start, f.end) for f in findings] == [
+            (raw.index(token), raw.index(token) + len(token))
+        ]
+        redacted = redact_text(raw)
+        assert redacted == raw.replace(token, "«REDACTED:google_oauth_client_secret»")
+        assert token not in redacted
+        assert redacted_kinds(redacted) == ["google_oauth_client_secret"]
+        assert not has_secret(redacted)
+        assert redact_text(redacted) == redacted
+    assert label_for_kind("google_oauth_client_secret") == "Google OAuth client secret"
+
+
+def test_google_oauth_client_secret_partial_assignment_match_redacts_full_value():
+    token = "GOCSPX-" + "Ab3x" * 7
+    # A named match covering only part of an assignment must not leave the
+    # unmatched remainder visible. In this case the generic detector wins.
+    for raw in (
+        f"client_secret={token}/additional-secret-data",
+        f'client_secret="{token} additional-secret-data"',
+    ):
+        assert [f.kind for f in find_secrets(raw)] == [
+            "secret_assignment",
+            "google_oauth_client_secret",
+        ]
+        redacted = redact_text(raw)
+        assert redacted == "«REDACTED:secret_assignment»"
+        assert token not in redacted
+        assert "additional-secret-data" not in redacted
+        assert not has_secret(redacted)
+
+
+def test_google_oauth_redaction_marker_is_inert_but_not_a_bypass():
+    marker = "«REDACTED:google_oauth_client_secret»"
+    labelled = f"client_secret={marker}"
+    assert not has_secret(labelled)
+    assert redact_text(labelled) == labelled
+
+    # The marker is only inert as the full value, never as a secret prefix.
+    with_suffix = labelled + "/still-sensitive"
+    assert [f.kind for f in find_secrets(with_suffix)] == ["secret_assignment"]
+    assert redact_text(with_suffix) == "«REDACTED:secret_assignment»"
+
+
+def test_google_oauth_client_secret_boundaries_exclude_near_misses():
+    token = "GOCSPX-" + "Ab3x" * 7
+    for ordinary in (
+        "Google OAuth client secrets start with GOCSPX-",
+        "GOCSPX-" + "a" * 27,
+        "GOCSPX-" + "a" * 29,
+        "prefix_" + token,
+        token + "_suffix",
+        "GOCSPX-" + "a" * 100_000,
+    ):
+        assert all(f.kind != "google_oauth_client_secret" for f in find_secrets(ordinary)), ordinary[:80]
 
 def test_supabase_secret_keys_are_classified_and_redacted():
     # Assemble a synthetic server-only key; public sb_publishable_ keys are distinct.
@@ -1335,6 +1458,42 @@ def test_detects_neo4j_uri_password():
     assert has_secret(uri)
 
 
+def test_quoted_secret_assignments_redact_every_word():
+    for name, quote, value in (
+        ("DB_PASSWORD", '"', "first password with spaces"),
+        ("ACCESS_TOKEN", "'", "one two three confidential"),
+        ("PAYMENTS_CLIENT_SECRET", '"', r"secre\\\"t with spaces"),
+    ):
+        raw = f"{name}={quote}{value}{quote}; keep=visible"
+        redacted = redact_text(raw)
+        assert redacted == "«REDACTED:secret_assignment»; keep=visible"
+        assert value not in redacted
+        findings = find_secrets(raw)
+        assert any(f.kind == "secret_assignment" and f.redacted for f in findings)
+
+
+def test_unterminated_quoted_password_is_masked_to_line_end():
+    raw = 'DB_PASSWORD="a complex secret phrase' + "\n" + "next=visible"
+    assert redact_text(raw) == "«REDACTED:secret_assignment»\nnext=visible"
+
+
+def test_trailing_escape_in_truncated_quoted_assignments_preserves_next_line():
+    for name, quote in (("DB_PASSWORD", '"'), ("ACCESS_TOKEN", "'")):
+        # Neither LF nor CRLF may be swallowed by the incomplete escape.
+        for newline in ("\n", "\r\n"):
+            secret_line = f"{name}={quote}a complex secret phrase" + "\\"
+            raw = secret_line + newline + "next=visible"
+            findings = find_secrets(raw)
+            assert len(findings) == 1
+            assert findings[0].kind == "secret_assignment"
+            assert findings[0].end == len(secret_line)
+            assert redact_text(raw) == "«REDACTED:secret_assignment»" + newline + "next=visible"
+
+        # A truncated escape at EOF is still part of the sensitive value.
+        raw = f"{name}={quote}a complex secret phrase" + "\\"
+        assert redact_text(raw) == "«REDACTED:secret_assignment»"
+
+
 def test_detects_inline_secret_assignment():
     pwd = "hunter2" + "-demo-only"
     assert any(x.kind == "secret_assignment" for x in find_secrets(f'config: password = "{pwd}"'))
@@ -1370,6 +1529,47 @@ def test_provider_prefixed_assignment_negatives():
 def test_detects_private_key_block():
     header = "-----BEGIN " + "RSA PRIVATE KEY" + "-----"
     assert has_secret(header + "\nMIIEog...")
+
+
+def test_pem_private_key_redaction_covers_body_and_preserves_following_text():
+    for kind in ("RSA PRIVATE KEY", "EC PRIVATE KEY", "OPENSSH PRIVATE KEY",
+                 "ENCRYPTED PRIVATE KEY", "PRIVATE KEY"):
+        begin = "-----BEGIN " + kind + "-----"
+        end = "-----END " + kind + "-----"
+        body = "MIIE" + "Ab12" * 16
+        raw = "before\n" + begin + "\n" + body + "\n" + end + "\nafter"
+        matches = [f for f in find_secrets(raw) if f.kind == "private_key_block"]
+        assert len(matches) == 1
+        assert raw[matches[0].start:matches[0].end] == begin + "\n" + body + "\n" + end
+        assert redact_text(raw) == "before\n«REDACTED:private_key_block»\nafter"
+
+
+def test_truncated_pem_private_key_is_masked_through_end_of_input():
+    begin = "-----BEGIN " + "RSA PRIVATE KEY" + "-----"
+    payload = "MIIE" + "Aa12" * 30
+    raw = "before\n" + begin + "\n" + payload
+    assert redact_text(raw) == "before\n«REDACTED:private_key_block»"
+    assert payload not in redact_text(raw)
+
+
+def test_overlapping_generic_finding_redacts_full_pem_key():
+    # The assignment begins first and consumes part of the BEGIN delimiter.
+    # The later PEM finding must still mask everything through its END delimiter.
+    kind = "RSA PRIVATE KEY"
+    begin = "-----BEGIN " + kind + "-----"
+    end = "-----END " + kind + "-----"
+    body = "MIIE" + "Ab12" * 16
+    raw = "before\npassword=" + begin + "\n" + body + "\n" + end + "\nafter"
+
+    findings = find_secrets(raw)
+    generic = next(f for f in findings if f.kind == "secret_assignment")
+    pem = next(f for f in findings if f.kind == "private_key_block")
+    assert generic.start < pem.start < generic.end < pem.end
+
+    redacted = redact_text(raw)
+    assert redacted == "before\n«REDACTED:secret_assignment»\nafter"
+    assert body not in redacted
+    assert end not in redacted
 
 
 # --- redaction never leaks the value -----------------------------------------
@@ -1423,6 +1623,59 @@ def test_short_secrets_never_expose_prefix_suffix_or_length():
     # The legacy preview remains available at the documented 20-char boundary.
     with patch.dict(os.environ, {"CF_REDACTION_PREVIEW": "prefix+suffix"}):
         assert find_secrets("password=" + "A" * 20)[0].redacted == "AAAA…AAA (20 chars)"
+
+
+def test_unquoted_short_secret_assignments_are_not_leaked():
+    # Explicitly named credentials are sensitive even below eight characters.
+    for name, value in (
+        ("password", "x"),
+        ("DB_PASSWORD", "12"),
+        ("api_key", "abc"),
+        ("TWILIO_AUTH_TOKEN", "1234567"),
+        ("client_secret", "0"),
+    ):
+        raw = f"{name}={value}"
+        findings = find_secrets(raw)
+        assert len(findings) == 1, raw
+        assert findings[0].kind == "secret_assignment"
+        assert findings[0].redacted == "***"
+        assert redact_text(raw) == "«REDACTED:secret_assignment»"
+        assert not has_secret(redact_text(raw))
+
+    # Adjacent non-secret identifier components must remain unchanged.
+    for ordinary in ("PASSWORD_HINT=x", "NOT_A_PASSWORD_FIELD=y", "API_KEY_NAME=abc"):
+        assert not has_secret(ordinary), ordinary
+
+
+def test_empty_unquoted_secret_assignments_preserve_following_line():
+    # Empty assignments must never consume ordinary text across LF or CRLF.
+    for newline in ("\n", "\r\n"):
+        for empty_line in ("password=", "DB_PASSWORD = ", "client_secret:\t"):
+            raw = empty_line + newline + "ordinary text"
+            assert find_secrets(raw) == [], repr(raw)
+            assert not has_secret(raw), repr(raw)
+            assert redact_text(raw) == raw
+
+        # Neither the separator nor a value may be split onto another line.
+        assert not has_secret("password" + newline + "=12")
+
+
+def test_short_unquoted_secret_assignments_preserve_following_line():
+    marker = "«REDACTED:secret_assignment»"
+    for newline in ("\n", "\r\n"):
+        for assignment in ("password=x", "DB_PASSWORD = 12", "client_secret:\t0"):
+            raw = "before" + newline + assignment + newline + "ordinary text"
+            findings = find_secrets(raw)
+            assert len(findings) == 1, repr(raw)
+            assert findings[0].kind == "secret_assignment"
+            assert findings[0].start == len("before" + newline)
+            assert findings[0].end == len("before" + newline + assignment)
+            assert redact_text(raw) == "before" + newline + marker + newline + "ordinary text"
+
+        # Consecutive assignments should each redact without consuming a newline.
+        raw = "password=12" + newline + "api_key=abc"
+        assert len(find_secrets(raw)) == 2
+        assert redact_text(raw) == marker + newline + marker
 
 
 # --- negatives: should NOT be flagged ----------------------------------------
