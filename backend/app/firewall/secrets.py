@@ -381,6 +381,11 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
         r"|(?:\\[^\r\n]|[^\\;#\r\n])+?"
         r"))(?=[ \t]*(?:[;#]|\r?$))"
     )),
+    # An Authorization header is itself a credential-bearing context, even
+    # if its opaque value is too short or predictable for entropy detection.
+    ("http_authorization_header", "HTTP authorization header", re.compile(
+        r"(?im)^[ \t]*(?:Proxy-)?Authorization[ \t]*:[ \t]*(?:Bearer|Basic|Token)[ \t]+(?P<authorization_value>\S[^\r\n]*)"
+    )),
     # Require complete token boundaries to avoid leaking partial rubygems api key values.
     ("rubygems_api_key", "RubyGems API key", re.compile(
         r"(?<![A-Za-z0-9_])rubygems_[a-fA-F0-9]{48}(?![A-Za-z0-9_])"
@@ -566,7 +571,13 @@ def find_secrets(text: str, *, entropy_threshold: float = 4.2) -> List[SecretFin
                 continue
             if kind == "telegram_bot_token" and int(m.group(0).split(":", 1)[0]) >= (1 << 52):
                 continue
-            if kind == "npmrc_auth":
+            if kind == "http_authorization_header":
+                value = m.group("authorization_value")
+                # A typed marker left after a precise token was redacted is inert;
+                # marker plus any suffix remains sensitive.
+                if _MARKER_RE.fullmatch(value):
+                    continue
+            elif kind == "npmrc_auth":
                 value = m.group("npmrc_value")
                 # npm permits bare, single-quoted and double-quoted references.
                 if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
@@ -593,6 +604,23 @@ def find_secrets(text: str, *, entropy_threshold: float = 4.2) -> List[SecretFin
             span = m.span("secret") if kind == "azure_sas_signature" else m.span()
             findings.append(SecretFinding(kind, label, preview, *span))
             spans.append(span)
+
+    # A precise credential inside an Authorization header wins over the broad
+    # header rule. Otherwise one credential is reported as two overlapping
+    # findings; the non-credential scheme/prefix left behind is not sensitive.
+    if any(f.kind == "http_authorization_header" for f in findings):
+        kept: list[SecretFinding] = []
+        kept_spans: list[tuple[int, int]] = []
+        precise = [f for f in findings if f.kind != "http_authorization_header"]
+        for finding, span in zip(findings, spans):
+            if finding.kind == "http_authorization_header" and any(
+                finding.start <= other.start and other.end <= finding.end for other in precise
+            ):
+                continue
+            kept.append(finding)
+            kept_spans.append(span)
+        findings = kept
+        spans = kept_spans
 
     # The named patterns may overlap, and they are visited in pattern order
     # rather than text order. Sort once, then sweep in input order alongside
