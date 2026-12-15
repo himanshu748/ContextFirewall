@@ -206,6 +206,10 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     ("gitlab_ci_job_token", "GitLab CI/CD job token", re.compile(
         r"(?<![A-Za-z0-9_-])glcbt-[A-Za-z0-9_-]{20,128}(?![A-Za-z0-9_.-])"
     )),
+    # A standalone GitLab session cookie is a bearer credential outside Cookie headers.
+    ("gitlab_session_cookie", "GitLab session cookie", re.compile(
+        r"(?<![A-Za-z0-9_-])_gitlab_session=[A-Za-z0-9_%+./~=-]{20,4096}(?![A-Za-z0-9_%+./~=-])"
+    )),
     # Detect complete gitlab legacy runner registration token values without partial matches.
     ("gitlab_legacy_runner_registration_token", "GitLab legacy runner registration token", re.compile(
         r"(?<![A-Za-z0-9_-])GR1348941[A-Za-z0-9_-]{20}(?![A-Za-z0-9_-])"
