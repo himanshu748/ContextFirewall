@@ -364,6 +364,11 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     # SendGrid API keys contain two base64url segments of fixed lengths.
     ("sendgrid_api_key", "SendGrid API key", re.compile(r"(?<![A-Za-z0-9_-])SG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])")),
     ("npm_token", "npm access token", re.compile(r"(?<![A-Za-z0-9_])npm_[A-Za-z0-9]{36}(?![A-Za-z0-9])")),
+    # Cookie and Set-Cookie can carry session credentials too short for entropy
+    # detection. Require a real name=value header, not ordinary cookie prose.
+    ("http_cookie_header", "HTTP cookie header", re.compile(
+        r"(?im)^[ \t]*(?:Cookie|Set-Cookie)[ \t]*:[ \t]*[^=;\r\n \t]+=[^\r\n]+"
+    )),
     # Require complete token boundaries to avoid leaking partial rubygems api key values.
     ("rubygems_api_key", "RubyGems API key", re.compile(
         r"(?<![A-Za-z0-9_])rubygems_[a-fA-F0-9]{48}(?![A-Za-z0-9_])"
@@ -560,7 +565,7 @@ def find_secrets(text: str, *, entropy_threshold: float = 4.2) -> List[SecretFin
             # A URL prefix inflates the apparent length of even a short password.
             # Never show its suffix in a diagnostic preview. The SAS URL is only
             # context: mask the captured signature value.
-            preview = "***" if kind == "http_url_password" else _redact(value)
+            preview = "***" if kind in {"http_url_password", "http_cookie_header", "http_authorization_header"} else _redact(value)
             span = m.span("secret") if kind == "azure_sas_signature" else m.span()
             findings.append(SecretFinding(kind, label, preview, *span))
             spans.append(span)
