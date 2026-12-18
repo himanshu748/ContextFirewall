@@ -432,6 +432,8 @@ export default function Landing() {
             <Link href="/app" className="transition-colors hover:text-slate-100">Live demo</Link>
             <a href={REPO} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-slate-100">GitHub</a>
             <a href="https://www.cognee.ai" target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-slate-100">Cognee</a>
+            <a href={`${REPO}/blob/main/CODE_OF_CONDUCT.md`} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-slate-100">Code of Conduct</a>
+            <a href="https://www.netlify.com" target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-slate-100">This site is powered by Netlify</a>
           </div>
         </div>
         <div className="mx-auto max-w-6xl px-5 pb-10">

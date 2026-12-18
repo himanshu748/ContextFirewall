@@ -1,0 +1,11 @@
+# Netlify build settings for the ContextFirewall frontend (Next.js 14 in frontend/).
+# Netlify's Next.js runtime (OpenNext) is applied automatically; no plugin entry needed.
+# This file is ignored by Vercel, so the existing Vercel deployment is unaffected.
+[build]
+  base = "frontend"
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "20"
+  NEXT_TELEMETRY_DISABLED = "1"
