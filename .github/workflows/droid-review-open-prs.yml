@@ -1,0 +1,55 @@
+name: Droid Review Open PRs
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'PR number to review, or "all" for every open non-draft PR'
+        required: true
+        default: 'all'
+        type: string
+      confirm:
+        description: 'Type "review" to post "@droid review" on each target PR'
+        required: true
+        type: string
+
+jobs:
+  request-reviews:
+    if: ${{ inputs.confirm == 'review' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+      issues: write
+      contents: read
+    steps:
+      - name: Request Droid review on target PRs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$PR_NUMBER" = "all" ]; then
+            mapfile -t prs < <(gh pr list --repo "$REPO" --state open --limit 100 \
+              --json number,isDraft --jq '.[] | select(.isDraft|not) | .number')
+          else
+            case "$PR_NUMBER" in
+              ''|*[!0-9]*) echo "Invalid pr_number: $PR_NUMBER" >&2; exit 1 ;;
+            esac
+            prs=("$PR_NUMBER")
+          fi
+          if [ "${#prs[@]}" -eq 0 ]; then
+            echo "No target PRs"
+            exit 0
+          fi
+          echo "Requesting review on ${#prs[@]} PR(s): ${prs[*]}"
+          failed=0
+          for pr in "${prs[@]}"; do
+            if gh pr comment "$pr" --repo "$REPO" --body "@droid review"; then
+              echo "Commented on #$pr"
+            else
+              echo "Failed to comment on #$pr" >&2
+              failed=1
+            fi
+          done
+          exit "$failed"
