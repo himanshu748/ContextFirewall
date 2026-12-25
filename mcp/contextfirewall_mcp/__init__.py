@@ -38,7 +38,8 @@ import urllib.parse
 import urllib.request
 from typing import Any, Dict, List
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 DEFAULT_BASE = "https://himanshukumarjha-contextfirewall.hf.space"
 
@@ -72,8 +73,10 @@ def _api(method: str, path: str, payload: Dict[str, Any] | None = None) -> Dict[
         with urllib.request.urlopen(req, timeout=_timeout()) as resp:
             return json.loads(resp.read().decode())
     except urllib.error.HTTPError as exc:
-        body = exc.read().decode(errors="replace")[:300]
-        raise RuntimeError(f"ContextFirewall {method} {path}: HTTP {exc.code} {body}")
+        # Keep the status visible under SDK v2 without echoing upstream
+        # bodies, credentials or the user's query string into tool errors.
+        exc.close()
+        raise ToolError(f"ContextFirewall {method} {path.split('?')[0]}: HTTP {exc.code}") from None
     except urllib.error.URLError as exc:
         raise RuntimeError(f"Cannot reach ContextFirewall at {_base()}: {exc.reason}")
 
@@ -155,7 +158,7 @@ def _impl_list_coding_rules(query: str = "What coding rules apply when working i
 
 
 # --- MCP server ---
-mcp = FastMCP("contextfirewall")
+mcp = MCPServer("contextfirewall")
 
 
 @mcp.tool()
@@ -218,7 +221,7 @@ def list_coding_rules(query: str = "What coding rules apply when working in this
 
 def main() -> None:
     """Run the MCP server over stdio."""
-    mcp.run()
+    mcp.run(transport="stdio")
 
 
 if __name__ == "__main__":

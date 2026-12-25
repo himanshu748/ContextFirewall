@@ -6,7 +6,11 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "Himanshu Kumar" }]
-dependencies = ["mcp>=1.2.0,<2"]
+dependencies = [
+    # MCP 2.4 dropped Python 3.10.
+    "mcp>=2.3.0,<2.4; python_version < '3.11'",
+    "mcp>=2.4.0,<3; python_version >= '3.11'",
+]
 
 [project.scripts]
 contextfirewall-mcp = "contextfirewall_mcp:main"

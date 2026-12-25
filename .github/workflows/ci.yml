@@ -30,10 +30,30 @@ jobs:
           cache-dependency-path: backend/requirements.txt
       - name: Install dependencies
         run: pip install -r requirements.txt pytest
+      - name: Check the backend and mounted MCP server import together
+        run: python -c "import app.main"
       - name: Run unit tests
         env:
           PYTHONPATH: .
         run: python -m pytest -q
+
+  stdio:
+    name: MCP stdio (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: mcp/pyproject.toml
+      - run: python -m pip install ./mcp pytest
+      - run: python -m pytest -q mcp/tests
 
   frontend:
     name: Frontend lint, typecheck, build
