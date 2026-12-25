@@ -58,7 +58,7 @@ claude mcp add --transport http contextfirewall https://himanshukumarjha-context
 
 ### Local (stdio via uvx)
 
-Runs the server on your machine and talks to a ContextFirewall backend over HTTP. `uvx` (from [uv](https://docs.astral.sh/uv/)) fetches and runs it in one step.
+Runs the server on your machine with Python 3.10+ and talks to a ContextFirewall backend over HTTP. `uvx` (from [uv](https://docs.astral.sh/uv/)) fetches and runs it in one step.
 
 **Claude Code:**
 
@@ -107,7 +107,9 @@ The default `CF_API_BASE` points at the shared public demo, convenient for tryin
 
 ```bash
 cd mcp
-# stdio package: mock write path + live MCP protocol handshake
+# Offline regression tests for the installed command with a loopback API
+uv run --with pytest python -m pytest -q tests
+# Optional live check: mock write path + live MCP protocol handshake
 CF_API_BASE=https://himanshukumarjha-contextfirewall.hf.space uv run --with mcp python tests/test_mcp.py
 ```
 

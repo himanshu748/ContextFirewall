@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 from fastapi.testclient import TestClient
+from mcp.server.mcpserver import Context
 from pydantic import ValidationError
 
 from app import main, mcp_server
@@ -70,7 +71,7 @@ def test_mcp_pack_rejects_large_top_k_without_core_call(monkeypatch):
     core = AsyncMock()
     monkeypatch.setattr(mcp_server, "_build_pack", core)
     with pytest.raises(ValidationError):
-        asyncio.run(mcp_server.get_trusted_context("query", top_k=51))
+        asyncio.run(mcp_server.get_trusted_context("query", top_k=51, ctx=Context()))
     core.assert_not_awaited()
 
 
@@ -78,5 +79,5 @@ def test_mcp_remember_rejects_invalid_kind_without_core_call(monkeypatch):
     core = AsyncMock()
     monkeypatch.setattr(mcp_server, "_remember_fact", core)
     with pytest.raises(ValidationError):
-        asyncio.run(mcp_server.remember("text", kind="unknown"))
+        asyncio.run(mcp_server.remember("text", kind="unknown", ctx=Context()))
     core.assert_not_awaited()
