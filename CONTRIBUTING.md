@@ -10,6 +10,7 @@ By participating you agree to follow our [Code of Conduct](CODE_OF_CONDUCT.md).
 - [Ways to contribute](#ways-to-contribute)
 - [Finding something to work on](#finding-something-to-work-on)
 - [Project layout](#project-layout)
+- [First contribution (no account or API key)](#first-contribution-no-account-or-api-key)
 - [Development setup](#development-setup)
 - [Running the checks](#running-the-checks)
 - [Project invariants](#project-invariants)
@@ -65,20 +66,69 @@ docs/                    Architecture and checks reference (ARCHITECTURE.md, CHE
 The REST API and the hosted MCP server share one firewall/Cognee core, so logic belongs in
 `app/firewall/` or `app/cognee_runtime/`, not in endpoint handlers.
 
+## First contribution (no account or API key)
+
+You can make a useful first contribution without a model API key, database account, running server,
+or hosted deployment. Start at the root of your local clone and choose the component you want to
+change. The commands below use the same test entry points as CI. Dependency installation requires
+internet access (the console build also downloads its fonts); none of these checks requires
+a live model or deployed ContextFirewall.
+
+- For **backend** work, install Python 3.12 and [`uv`](https://docs.astral.sh/uv/):
+
+  ```bash
+  (
+    cd backend &&
+    uv venv --python 3.12 .venv &&
+    uv pip install --python .venv/bin/python -r requirements.txt pytest &&
+    PYTHONPATH=. .venv/bin/python -m pytest -q
+  )
+  ```
+
+- For **MCP client** work, install Python 3.12 and uv. The tests launch the installed stdio
+  executable against a loopback fixture, not a hosted service. No backend setup is needed:
+
+  ```bash
+  (
+    cd mcp &&
+    uv venv --python 3.12 .venv &&
+    uv pip install --python .venv/bin/python -e . pytest &&
+    .venv/bin/python -m pytest -q tests
+  )
+  ```
+
+- For **console** work, install Node.js 20 and npm 10 (the versions CI uses). The frontend has
+  a checked-in lockfile, so use `npm ci`:
+
+  ```bash
+  (
+    cd frontend &&
+    npm ci &&
+    npm run lint &&
+    npx tsc --noEmit &&
+    npm run build
+  )
+  ```
+
+The parentheses keep each command group in its own working directory, leaving your shell at the
+repository root. Run only the checks relevant to your change initially; before opening a PR, rerun
+the relevant checks after your edits. Include the exact command and outcome in the PR description.
+For a full interactive local stack instead of tests alone, continue below.
+
 ## Development setup
 
 ### Prerequisites
 
-- **Python 3.12** (we recommend [`uv`](https://docs.astral.sh/uv/))
-- **Node.js 20** and npm 10 (the version CI uses)
-- A **Hugging Face API token** — only needed to run the backend for real; the unit tests don't need one
+For running the actual backend, use Python 3.12 and uv, and configure a model and embedding provider
+(the example environment uses a Hugging Face API token). For the console, use Node.js 20 and npm 10.
+The credential-free checks above do not need the live backend configuration.
 
 ### Backend
 
 ```bash
 cd backend
 uv venv --python 3.12 .venv
-uv pip install -p .venv -r requirements.txt pytest
+uv pip install --python .venv/bin/python -r requirements.txt pytest
 cp .env.example .env              # add your Hugging Face token; never commit .env
 set -a && . ./.env && set +a
 PYTHONPATH=. .venv/bin/uvicorn app.main:app --reload --port 8000
@@ -105,7 +155,7 @@ auth UI hidden.
 
 ```bash
 cd mcp
-uv venv .venv && uv pip install -p .venv -e .
+uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e . pytest
 CF_API_BASE=http://localhost:8000 .venv/bin/contextfirewall-mcp   # stdio server
 ```
 
@@ -118,22 +168,34 @@ claude mcp add contextfirewall-dev --env CF_API_BASE=http://localhost:8000 \
 
 ## Running the checks
 
-CI (`.github/workflows/ci.yml`) runs these on every pull request. Please run them locally first:
+After installing the relevant dependencies above, run these from the repository root. These checks
+reflect [CI](.github/workflows/ci.yml), which also checks the backend import and exercises the
+standalone MCP package on Python 3.10 and 3.12:
 
 ```bash
-# Backend unit tests — fast, offline, no credentials needed
-cd backend && PYTHONPATH=. .venv/bin/python -m pytest -q
+# Backend tests — offline, no credentials needed
+(cd backend && PYTHONPATH=. .venv/bin/python -m pytest -q)
 
 # Frontend lint, typecheck, production build
-cd frontend && npm run lint && npx tsc --noEmit && npm run build
+(cd frontend && npm run lint && npx tsc --noEmit && npm run build)
 
-# MCP package tests (Part B talks to a live API — point it at your local backend)
-cd mcp && CF_API_BASE=http://localhost:8000 .venv/bin/python -m tests.test_mcp
+# Installed MCP package tests — loopback fixture only
+(cd mcp && .venv/bin/python -m pytest -q tests)
 ```
 
-The scripts in `backend/scripts/` (`dev_integration.py`, `mcp_full_probe.py`, …) hit real Cognee and
-Hugging Face models. Run them when you change ingest, recall, or model plumbing, and mention the
-result in your PR. They are not part of CI.
+**Optional integration checks:** running `mcp/tests/test_mcp.py` directly is a different check.
+Its Part B talks to a live backend and is not executed by pytest or CI. Only run it with your own
+started and configured local backend, explicitly setting the base URL:
+
+```bash
+(cd mcp && CF_API_BASE=http://127.0.0.1:8000 .venv/bin/python tests/test_mcp.py)
+```
+
+The scripts in `backend/scripts/` (`dev_integration.py`, `mcp_full_probe.py`, …) also require an
+appropriate integration environment and model configuration. Inspect their targets and settings
+before running them. They are not part of the credential-free CI checks. If integration verification
+is relevant but unavailable locally, say so in your PR rather than presenting offline fixtures as
+live-service test evidence.
 
 ## Project invariants
 
