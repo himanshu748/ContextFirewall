@@ -99,13 +99,12 @@ async def chat(
                         return r.json()["choices"][0]["message"]["content"]
                     except (KeyError, IndexError, ValueError, TypeError) as exc:
                         raise LLMUnavailable(f"malformed chat response: {exc!r}")
-                if r.status_code in _RETRY_STATUS:
-                    last_err = f"HTTP {r.status_code}"
-                    await asyncio.sleep(min(2**attempt, 8))
-                    continue
-                raise LLMUnavailable(f"HTTP {r.status_code}: {r.text[:160]}")
+                if r.status_code not in _RETRY_STATUS:
+                    raise LLMUnavailable(f"HTTP {r.status_code}: {r.text[:160]}")
+                last_err = f"HTTP {r.status_code}"
             except (httpx.TimeoutException, httpx.TransportError) as exc:
                 last_err = repr(exc)
+            if attempt + 1 < max_retries:
                 await asyncio.sleep(min(2**attempt, 8))
     raise LLMUnavailable(f"chat failed after {max_retries} retries: {last_err}")
 
