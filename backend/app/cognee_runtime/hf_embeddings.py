@@ -82,15 +82,14 @@ class HFRouterEmbeddingEngine:
                     resp = await client.post(self.endpoint, headers=headers, json=payload)
                     if resp.status_code == 200:
                         return self._parse(resp.json(), len(text))
-                    if resp.status_code in _RETRY_STATUS:
-                        last_err = f"HTTP {resp.status_code}: {resp.text[:160]}"
-                        await asyncio.sleep(min(2**attempt, 16))
-                        continue
-                    raise RuntimeError(
-                        f"HF embedding error {resp.status_code}: {resp.text[:200]}"
-                    )
+                    if resp.status_code not in _RETRY_STATUS:
+                        raise RuntimeError(
+                            f"HF embedding error {resp.status_code}: {resp.text[:200]}"
+                        )
+                    last_err = f"HTTP {resp.status_code}: {resp.text[:160]}"
                 except (httpx.TimeoutException, httpx.TransportError) as exc:
                     last_err = repr(exc)
+                if attempt + 1 < self.max_retries:
                     await asyncio.sleep(min(2**attempt, 16))
         raise RuntimeError(f"HF embedding failed after {self.max_retries} retries: {last_err}")
 
