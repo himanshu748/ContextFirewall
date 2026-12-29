@@ -41,12 +41,19 @@ for (const width of [320, 390, 768, 1440]) {
     const copy = page.getByRole("button", { name: "Copy pack" });
     await expect(copy).toBeEnabled();
     const details = page.getByRole("button", { name: /Details for/ });
+    const filters = page.getByRole("group", { name: "Filter memories" });
+    await filters.getByRole("button", { name: "Blocked 0" }).click();
+    await expect(details).toHaveCount(0);
+    await expect(copy).toBeEnabled();
+    await page.getByRole("button", { name: "Show all" }).click();
+    await expect(filters.getByRole("button", { name: "All 1" })).toHaveAttribute("aria-pressed", "true");
     await details.press("Enter");
     await expect(page.getByRole("dialog", { name: "Memory details" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(details).toBeFocused();
 
     await task.fill("Retry example");
+    await expect(page.getByText("Prepare release notes", { exact: false }).last()).toBeVisible();
     await task.press("Enter");
     await expect(page.getByRole("main").getByRole("alert")).toContainText("Retry example");
     await expect(copy).toHaveCount(0);

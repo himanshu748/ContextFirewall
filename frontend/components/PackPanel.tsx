@@ -33,11 +33,11 @@ export function PackPanel({ pack }: { pack: PackResponse | null }) {
   const curl = `curl -s -X POST ${API_BASE}/pack \\\n  -H 'content-type: application/json' \\\n  -d '{"query": ${JSON.stringify(pack.query)}}'`;
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+    <div className="pack-stack min-w-0 space-y-6">
       {/* Gated trusted pack */}
-      <div className="min-w-0 rounded-xl border border-pass-border bg-pass-dim/40 p-4 sm:p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-sm font-medium text-pass">
+      <div className="document-sheet">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+          <div className="flex items-center gap-2 text-base font-medium tracking-tight text-pass">
             <ShieldCheck className="h-4 w-4" /> Trusted context pack
           </div>
           <div className="flex items-center gap-1.5">
@@ -87,18 +87,19 @@ export function PackPanel({ pack }: { pack: PackResponse | null }) {
       </div>
 
       {/* Raw recall */}
-      <div className="min-w-0 rounded-xl border border-ink-600 bg-ink-900 p-4 sm:p-5">
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm font-medium text-slate-200">
-          <Unlock className="h-4 w-4 text-warn" /> Raw recall
-
+      {pack.recall_answer?.trim() && (
+        <div className="min-w-0 border-l-2 border-ink-600 px-4">
+          <div className="mb-3 flex flex-wrap items-center gap-2 text-sm font-medium text-slate-200">
+            <Unlock className="h-4 w-4 text-warn" /> Raw recall
+          </div>
+          <div className="max-h-[420px] overflow-auto whitespace-pre-wrap text-[13px] leading-relaxed text-slate-400">
+            {pack.recall_answer.trim()}
+          </div>
+          <p className="mt-3 text-xs text-slate-500">
+            This answer comes before the firewall checks and may include blocked information.
+          </p>
         </div>
-        <div className="max-h-[420px] overflow-auto whitespace-pre-wrap text-[13px] leading-relaxed text-slate-400">
-          {pack.recall_answer?.trim() || "No raw answer was returned."}
-        </div>
-        <p className="mt-3 text-xs text-slate-500">
-          This answer comes before the firewall checks and may include blocked information.
-        </p>
-      </div>
+      )}
     </div>
   );
 }

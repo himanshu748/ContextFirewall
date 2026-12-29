@@ -1,47 +1,64 @@
-import { ShieldHalf } from "lucide-react";
+import { memo, type ComponentProps } from "react";
 import { QueryBar } from "./QueryBar";
-import type { ComponentProps } from "react";
 
-// A schematic of recall going through the firewall, independent of result counts.
-function FirewallMark() {
+// Decorative field lines converge at the four checks. No simulated telemetry.
+const Signal = memo(function Signal() {
   return (
-    <div aria-hidden className="relative hidden w-64 shrink-0 items-center justify-center md:flex">
-      <svg viewBox="0 0 256 96" fill="none" className="w-full">
-        {[-2, -1, 0, 1, 2].map((i) => (
-          <g key={i}>
-            <path d={`M12 ${48 + i * 20} C76 ${48 + i * 20},66 48,116 48`} stroke="#28678f" />
-            <circle cx="12" cy={48 + i * 20} r="3" fill="#38bdf8" />
-          </g>
+    <svg aria-hidden viewBox="0 -16 480 280" className="signal" fill="none">
+      <defs>
+        <linearGradient id="field" x1="0" x2="1">
+          <stop stopColor="#6666ff" stopOpacity="0" />
+          <stop offset=".21" stopColor="#8372ff" />
+          <stop offset=".52" stopColor="#9acbff" />
+          <stop offset=".72" stopColor="#57f3eb" />
+          <stop offset="1" stopColor="#33cfff" stopOpacity="0" />
+        </linearGradient>
+        <pattern id="pins" width="16" height="16" patternUnits="userSpaceOnUse">
+          <circle cx="8" cy="8" r=".7" fill="#9cbcff" opacity=".4" />
+        </pattern>
+      </defs>
+      <rect x="32" y="24" width="416" height="208" fill="url(#pins)" />
+      <path d="M24 128H456 M248 8V248" stroke="#7995c0" strokeDasharray="2 6" opacity=".6" />
+      <g stroke="url(#field)" strokeWidth=".9">
+        {Array.from({ length: 60 }, (_, i) => {
+          const t = i / 59;
+          const entry = 128 + 86 * Math.sin(t * Math.PI * 2);
+          return (
+            <path key={i} opacity={0.42 + 0.55 * t}
+              d={`M0 ${entry} C85 ${entry}, 96 ${-142 + 496 * t}, 248 ${117 + 22 * t}
+                S388 ${28 + 194 * t}, 480 ${148 - 40 * t}`} />
+          );
+        })}
+      </g>
+      <g transform="translate(248 128) rotate(19)">
+        {Array.from({ length: 14 }, (_, i) => (
+          <ellipse key={i} cx={i * 2 - 13} rx="36" ry="102" stroke="#a9c5ff" opacity={i === 13 ? 1 : .18} />
         ))}
-        {[-1, 0, 1].map((i) => (
-          <g key={i}>
-            <path d={`M140 48 C190 48,180 ${48 + i * 24},244 ${48 + i * 24}`} stroke="#277d73" />
-            <circle cx="244" cy={48 + i * 24} r="3" fill="#34d399" />
-          </g>
-        ))}
-        <circle cx="128" cy="48" r="42" stroke="#28678f" strokeDasharray="2 5" />
-        <circle cx="128" cy="48" r="32" stroke="#38bdf8" fill="#10324a" />
-      </svg>
-      <ShieldHalf className="absolute text-firewall-400" size={32} />
-    </div>
+        <circle cy="-102" cx="13" r="4" fill="#eefaff" />
+        <circle cy="102" cx="13" r="4" fill="#eefaff" />
+      </g>
+      <circle className="signal-core" cx="248" cy="128" r="8" fill="#fff" />
+    </svg>
   );
-}
+});
 
 export function AuditTask({ overview, ...props }: ComponentProps<typeof QueryBar> & { overview: boolean }) {
   return (
-    <section className="task-panel rounded-2xl border border-ink-600 p-4 sm:p-6">
-      <div className="mb-5 flex items-center justify-between gap-6">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-50 sm:text-3xl">
-            {overview ? "What should your agent know?" : "Memory audit"}
-          </h1>
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-300">
+    <section className={overview ? "task-panel intro" : "task-panel"}>
+      <div className="task-heading">
+        <div className="relative z-10">
+          <div className="eyebrow flex items-center gap-2">
+            <span className="signal-bars" aria-hidden />
+            {overview ? "Agent memory" : "Firewall"}
+          </div>
+          <h1>{overview ? <>What should your<br />agent <em>remember?</em></> : <>Memory <em>audit</em></>}</h1>
+          <p className="max-w-md text-sm leading-relaxed text-slate-300">
             {overview
-              ? "Describe a task to check recalled memories. Review the verdicts and copy the trusted context pack into your agent."
-              : "The firewall checks each recalled memory. Only approved memories can enter the trusted context pack."}
+              ? "Start with a task. Review what the firewall blocks, then pass the approved context to your agent."
+              : "Check recalled memories before sharing them with your agent."}
           </p>
         </div>
-        {overview && <FirewallMark />}
+        <Signal />
       </div>
       <QueryBar {...props} />
     </section>

@@ -1,11 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ShieldCheck, ShieldX, Loader2, Circle, Upload } from "lucide-react";
+import { Loader2, Circle, Upload } from "lucide-react";
 import { ApiError, api } from "@/lib/api";
 import { getActiveApiKey } from "@/lib/activeKey";
 import type {
-  CheckName,
   GraphResponse,
   HealthResponse,
   PackResponse,
@@ -20,17 +19,14 @@ import { AccountView } from "@/components/AccountView";
 import { RulesView } from "@/components/RulesView";
 import { AuditTask } from "@/components/AuditTask";
 import "./console.css";
-import { MemoryCard } from "@/components/MemoryCard";
+import { AuditResults } from "@/components/AuditResults";
 import { MemoryDrawer } from "@/components/MemoryDrawer";
 import { IngestModal } from "@/components/IngestModal";
-import { PackPanel } from "@/components/PackPanel";
 import { Timeline } from "@/components/Timeline";
 import { GraphView } from "@/components/GraphView";
-import { CHECK_META } from "@/components/badges";
 import { AuthProvider, useAuth } from "@/lib/auth";
 
 const DEFAULT_QUERY = "What should a new agent know before working on taskflow-api?";
-const CHECK_ORDER: CheckName[] = ["staleness", "contradiction", "secret", "evidence"];
 const TITLES: Record<ConsoleView, string> = {
   overview: "Overview",
   connect: "Connect agent",
@@ -239,8 +235,6 @@ function ConsoleInner() {
   };
 
   const showResult = pack && !loading && !failure;
-  const blocked = audit?.candidates.filter((c) => !c.passed) ?? [];
-  const passed = audit?.candidates.filter((c) => c.passed) ?? [];
   const online = !!health && health.status === "ok";
 
   return (
@@ -249,10 +243,10 @@ function ConsoleInner() {
 
       <div className="min-w-0 flex-1">
         {/* topbar */}
-        <div className="z-20 flex flex-wrap items-center justify-between gap-2 lg:sticky lg:top-0 border-b border-ink-800 bg-ink-950/70 px-4 py-3 backdrop-blur sm:px-6">
+        <div className="z-20 flex flex-wrap items-center justify-between gap-2 min-h-12 border-b border-white/10 px-4 py-2 sm:px-8 lg:h-16 lg:px-12">
           <div className="flex flex-wrap items-center gap-3 text-sm font-semibold text-slate-200">
-            {TITLES[view]}
-            {!canWrite && <span className="rounded-md border border-ink-600 bg-ink-850 px-2 py-1 text-xs font-medium text-slate-300">Read-only demo</span>}
+            <span className="hidden font-normal text-slate-400 sm:inline">Workspace &nbsp; /</span> {TITLES[view]}
+            {!canWrite && <span className="font-mono text-[11px] font-normal text-slate-400">Read-only demo</span>}
           </div>
           <div className="flex items-center gap-3">
             <button
@@ -270,7 +264,7 @@ function ConsoleInner() {
           </div>
         </div>
 
-        <main ref={main} tabIndex={-1} aria-label={TITLES[view]} className="mx-auto max-w-6xl space-y-5 px-3 py-4 pb-24 sm:px-6 sm:py-7 lg:px-10">
+        <main ref={main} tabIndex={-1} aria-label={TITLES[view]} className="mx-auto max-w-[1300px] space-y-6 px-5 pb-20 pt-6 sm:px-8 lg:px-12 xl:px-16">
           {(view === "overview" || view === "firewall") && (
             <AuditTask
               overview={view === "overview"}
@@ -327,74 +321,13 @@ function ConsoleInner() {
                 </p>
               )}
               {showResult && (
-                <p role="status" className="text-sm text-slate-300">
-                  <strong>Results for </strong>“{pack.query}”
-                  {audit && !audit.candidates.length && " · No matching memories. Try a broader task."}
-                  {audit && !!audit.blocked_count && !audit.passed_count && " · All matches were blocked. Review the reasons below."}
-                  {!audit && " · Individual audit details are unavailable."}
-                </p>
-              )}
-              {showResult && audit && !!audit.candidates.length && (
-                <div className="flex flex-wrap items-center gap-2.5 text-sm">
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-pass-border/60 bg-pass-dim/50 px-3 py-1.5 font-medium text-pass">
-                    <ShieldCheck className="h-4 w-4" /> {audit.passed_count} approved
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-block-border/60 bg-block-dim/50 px-3 py-1.5 font-medium text-block">
-                    <ShieldX className="h-4 w-4" /> {audit.blocked_count} blocked
-                  </span>
-                </div>
-              )}
-
-              {showResult && <PackPanel pack={pack} />}
-
-              {showResult && audit && !!audit.candidates.length && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs text-slate-400">Blocked by check</span>
-                  {CHECK_ORDER.map((k) => {
-                    const meta = CHECK_META[k];
-                    const n = audit.candidates.filter((c) => !c.passed && c.block_check === k).length;
-                    const Icon = meta.icon;
-                    return (
-                      <span
-                        key={k}
-                        title={`${meta.label}: ${n} blocked`}
-                        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs ${
-                          n
-                            ? "border-block-border/60 bg-block-dim/40 text-block"
-                            : "border-ink-700 bg-ink-850/50 text-slate-500"
-                        }`}
-                      >
-                        <Icon className="h-3.5 w-3.5" /> {meta.label} <span className="font-mono">{n}</span>
-                      </span>
-                    );
-                  })}
-                </div>
-              )}
-
-              {showResult && blocked.length > 0 && (
-                <div>
-                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-block">
-                    Blocked at the firewall
-                  </h3>
-                  <div className="grid gap-3 md:grid-cols-2">
-                    {blocked.map((v) => (
-                      <MemoryCard key={v.memory_id} v={v} onForget={onForget} onSelect={setSelected} canForget={canWrite} />
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {showResult && passed.length > 0 && (
-                <div>
-                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-pass">
-                    Approved memories
-                  </h3>
-                  <div className="grid gap-3 md:grid-cols-2">
-                    {passed.map((v) => (
-                      <MemoryCard key={v.memory_id} v={v} onSelect={setSelected} canForget={canWrite} />
-                    ))}
-                  </div>
-                </div>
+                <AuditResults
+                  task={task}
+                  pack={pack}
+                  canWrite={canWrite}
+                  onForget={onForget}
+                  onSelect={setSelected}
+                />
               )}
             </div>
           )}

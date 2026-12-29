@@ -25,11 +25,11 @@ function Stat({
   value: number | string;
 }) {
   return (
-    <div className="rounded-xl border border-ink-700 bg-ink-900/50 p-3 sm:p-4">
-      <div className="flex items-center gap-2 text-[11px] uppercase tracking-wider text-slate-500">
-        <Icon className="h-3.5 w-3.5 text-firewall-400" /> {label}
-      </div>
-      <div className="mt-2 font-mono text-2xl font-semibold text-slate-100">{value}</div>
+    <div className="flex items-center justify-between gap-2 border-b border-white/10 py-3">
+      <span className="flex items-center gap-2 text-sm text-slate-300">
+        <Icon size={16} className="text-slate-400" /> {label}
+      </span>
+      <span className="font-mono text-sm text-slate-100">{value}</span>
     </div>
   );
 }
@@ -54,50 +54,54 @@ export function Overview({
   const str = (k: string) => (p[k] != null ? String(p[k]) : "-");
 
   return (
-    <div className="space-y-7">
-      <section>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">Latest audit</h2>
-          <button onClick={() => onView("firewall")} className="inline-flex items-center gap-2 py-2 text-sm font-medium text-firewall-400 hover:text-sky-200">
-            {audit ? "Review results" : "Open firewall"} <ArrowRight size={16} />
-          </button>
-        </div>
-        <div className="rounded-xl border border-ink-600 bg-ink-900 p-5">
-          {loading ? <p role="status">Checking recalled memories…</p> : audit ? (
+    <div className="space-y-6">
+      <div className="grid gap-8 pt-4 md:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] lg:gap-12">
+        <section className="min-w-0">
+          <div className="section-title">
+            <h2>Latest audit</h2>
+            <button onClick={() => onView("firewall")} className="text-action">
+              {audit ? "Review results" : "Open firewall"} <ArrowRight size={16} />
+            </button>
+          </div>
+          {loading ? <p role="status" className="py-6 text-slate-300">Checking recalled memories…</p> : audit ? (
             <>
-              <p className="text-sm text-slate-200">{audit.query}</p>
+              <p className="mt-4 text-lg leading-snug tracking-tight text-slate-100">{audit.query}</p>
               {audit.candidates.length ? (
                 <>
-                  <div className="my-4 flex h-2 gap-1" aria-hidden>
-                    {audit.passed_count > 0 && <div className="rounded-full bg-pass" style={{ flex: audit.passed_count }} />}
-                    {audit.blocked_count > 0 && <div className="rounded-full bg-block" style={{ flex: audit.blocked_count }} />}
+                  <div className="my-5 flex h-7 gap-1" aria-hidden>
+                    {audit.passed_count > 0 && <div className="stripes text-pass" style={{ flex: audit.passed_count }} />}
+                    {audit.blocked_count > 0 && <div className="stripes text-block" style={{ flex: audit.blocked_count }} />}
                   </div>
-                  <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium">
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium">
                     <span className="inline-flex items-center gap-2 text-pass"><ShieldCheck size={17} />{audit.passed_count} approved</span>
                     <span className="inline-flex items-center gap-2 text-block"><ShieldX size={17} />{audit.blocked_count} blocked</span>
-                    <span className="text-slate-400 sm:ml-auto">{audit.candidates.length} reviewed</span>
+                    <span className="font-mono text-xs text-slate-400 sm:ml-auto">{audit.candidates.length} reviewed</span>
                   </div>
                 </>
-              ) : <p className="mt-2 text-sm text-slate-400">No matches. Try a broader task.</p>}
+              ) : <p className="mt-3 text-sm text-slate-400">No matches. Try a project name or workflow in your task.</p>}
             </>
-          ) : <p className="text-sm text-slate-400">No audit details yet. Run a task above to review individual memories.</p>}
-        </div>
-      </section>
-
-      <section>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">Demo knowledge graph</h2>
-          <button onClick={() => onView("graph")} className="inline-flex items-center gap-2 py-2 text-sm text-firewall-400">
-            Explore graph <ArrowUpRight size={16} />
-          </button>
-        </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          ) : (
+            <div className="py-5">
+              <p className="text-lg font-medium">Start your first audit</p>
+              <p className="mt-2 text-sm leading-relaxed text-slate-400">
+                Choose a sample task above or write your own. Each match will show a verdict, the checks behind it and any recorded evidence.
+              </p>
+            </div>
+          )}
+        </section>
+        <section>
+          <div className="section-title">
+            <h2>Demo graph</h2>
+            <button onClick={() => onView("graph")} className="text-action">
+              Explore graph <ArrowUpRight size={16} />
+            </button>
+          </div>
           <Stat icon={Database} label="Memories" value={c.Memory ?? "—"} />
           <Stat icon={Boxes} label="Entities" value={c.Entity ?? "—"} />
           <Stat icon={Activity} label="Events" value={c.SessionEvent ?? "—"} />
           <Stat icon={Network} label="Edges" value={c._edges ?? "—"} />
-        </div>
-      </section>
+        </section>
+      </div>
 
       <details className="space-y-3">
         <summary className="cursor-pointer py-2 text-sm text-slate-300">Infrastructure and memory lifecycle</summary>
@@ -154,7 +158,7 @@ export function Overview({
       <div className="flex flex-wrap gap-3">
         <button
           onClick={() => onView(canWrite ? "connect" : "account")}
-          className="group inline-flex items-center gap-2 rounded-lg bg-firewall-500 px-4 py-2.5 text-sm font-semibold text-ink-950 transition-colors hover:bg-firewall-400"
+          className="text-action"
         >
           {canWrite ? "Connect agent" : "Sign in to add your own data"}
           <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
