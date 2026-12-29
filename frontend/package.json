@@ -10,7 +10,7 @@
     "test:landing": "playwright test"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.45.4",
+    "@supabase/supabase-js": "^2.119.0",
     "d3-force": "^3.0.0",
     "lucide-react": "^0.456.0",
     "next": "14.2.35",
