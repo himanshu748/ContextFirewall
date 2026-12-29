@@ -44,12 +44,12 @@ function CodeBlock({ code, label }: { code: string; label?: string }) {
               setTimeout(() => setCopied(false), 1400);
             });
           }}
-          className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md border border-ink-700 bg-ink-850 px-2 py-1 text-[10px] font-medium text-slate-400 opacity-0 transition-opacity hover:text-slate-100 group-hover:opacity-100"
+          className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md border border-ink-700 bg-ink-850 px-2 py-1 text-[10px] font-medium text-slate-400 transition-colors hover:text-slate-100"
         >
           {copied ? <Check className="h-3 w-3 text-pass" /> : <Copy className="h-3 w-3" />}
           {copied ? "copied" : "copy"}
         </button>
-        <pre className="overflow-x-auto px-4 py-3 font-mono text-[12px] leading-relaxed text-slate-200">
+        <pre className="overflow-x-auto px-4 pb-3 pt-11 font-mono text-[12px] leading-relaxed text-slate-200">
           <code>{code}</code>
         </pre>
       </div>
@@ -202,7 +202,7 @@ export function ConnectView({ online }: { online: boolean }) {
           stores, distils, or forgets flows through Cognee and the four firewall checks. Stale,
           contradicted, secret-bearing, and unsupported memory never reaches the model.
         </p>
-        <div className="mt-3 flex items-center gap-2 text-[11px] text-slate-500">
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
           <Circle className={`h-2 w-2 ${online ? "fill-pass text-pass" : "fill-block text-block"}`} />
           {online ? "MCP endpoint live" : "endpoint offline"}
           <span className="mx-1 h-3 w-px bg-ink-700" />
@@ -240,7 +240,7 @@ export function ConnectView({ online }: { online: boolean }) {
             ? "Connect straight to the hosted endpoint. Fastest way to try it: nothing to install."
             : "Run the server on your machine with uvx and point it at any ContextFirewall backend. Self-host the backend and nothing leaves your laptop."}
         </p>
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           {Object.entries(snippets).map(([client, code]) => (
             <CodeBlock key={client} label={client} code={code} />
           ))}

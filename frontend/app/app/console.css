@@ -1,0 +1,28 @@
+.console {
+  overflow-wrap: anywhere;
+}
+
+.console :is(button, a, input, textarea, summary, [tabindex="0"]):focus-visible {
+  outline: 2px solid #7dd3fc;
+  outline-offset: 3px;
+  scroll-margin-block: 5rem;
+}
+
+.console .text-slate-500,
+.console .text-slate-600 {
+  color: #94a3b8;
+}
+
+.console .task-panel {
+  background:
+    radial-gradient(ellipse at top right, #10314a88, transparent 60%),
+    #0e141f;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:has(.console) { scroll-behavior: auto; }
+  .console *, .console *::before, .console *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

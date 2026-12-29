@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X, Trash2, Loader2, CheckCircle2, XCircle } from "lucide-react";
 import type { MemoryVerdict } from "@/lib/types";
 import { CHECK_META, KindBadge, TrustMeter } from "./badges";
@@ -19,16 +19,35 @@ export function MemoryDrawer({
   canForget: boolean;
 }) {
   const [forgetting, setForgetting] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const panel = dialog.current;
+    if (!panel) return;
+    const trigger = document.activeElement;
+    panel.showModal();
+    return () => {
+      panel.close();
+      // React can detach the panel before the browser restores focus.
+      if (document.activeElement === document.body && trigger instanceof HTMLElement) {
+        trigger.focus({ preventScroll: true });
+      }
+    };
+  }, [verdict]);
   if (!verdict) return null;
   const v = verdict;
   const blocked = !v.passed;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+    <dialog
+      ref={dialog}
+      aria-label="Memory details"
+      onCancel={onClose}
+      className="m-0 flex h-dvh max-h-none w-full max-w-none justify-end bg-transparent text-slate-100 backdrop:bg-black/60"
+    >
+      <div className="absolute inset-0 backdrop-blur-sm" onClick={onClose} />
       <div className="animate-fade-up relative h-full w-full max-w-md overflow-y-auto border-l border-ink-700 bg-ink-950 shadow-2xl">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-ink-800 bg-ink-950/90 px-5 py-3 backdrop-blur">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span
               className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${
                 blocked ? "border-block-border bg-block-dim text-block" : "border-pass-border bg-pass-dim text-pass"
@@ -41,7 +60,7 @@ export function MemoryDrawer({
           <button
             onClick={onClose}
             aria-label="Close"
-            className="rounded-md p-1 text-slate-500 transition-colors hover:bg-ink-850 hover:text-slate-200"
+            className="rounded-md p-2 text-slate-400 transition-colors hover:bg-ink-850 hover:text-slate-200"
           >
             <X className="h-4 w-4" />
           </button>
@@ -144,7 +163,7 @@ export function MemoryDrawer({
               title={
                 canForget
                   ? "Delete this memory from Cognee (graph + vector). The forget() verb."
-                  : "Read-only demo mode. Operator token required to forget."
+                  : "Read-only demo mode. Open Account & keys to set up your workspace."
               }
             >
               {forgetting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
@@ -153,6 +172,6 @@ export function MemoryDrawer({
           )}
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

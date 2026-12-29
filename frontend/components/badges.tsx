@@ -20,7 +20,7 @@ export function CheckBadge({ check, passed }: { check: CheckName | "all"; passed
   const Icon = meta?.icon ?? KeyRound;
   return (
     <span className="inline-flex items-center gap-1 rounded-full border border-block-border bg-block-dim px-2 py-0.5 text-[11px] font-medium text-block">
-      <Icon className="h-3 w-3" /> {meta?.label ?? "Blocked"}
+      <Icon className="h-3 w-3" /> Blocked{meta && ` · ${meta.label}`}
     </span>
   );
 }
@@ -41,7 +41,7 @@ export function TrustMeter({ value }: { value: number }) {
       <div className="h-1.5 w-14 overflow-hidden rounded-full bg-ink-700">
         <div className={`h-full ${color}`} style={{ width: `${pct}%` }} />
       </div>
-      <span className="font-mono text-[10px] text-slate-500">{value.toFixed(2)}</span>
+      <span className="font-mono text-xs text-slate-400">{value.toFixed(2)}</span>
     </div>
   );
 }

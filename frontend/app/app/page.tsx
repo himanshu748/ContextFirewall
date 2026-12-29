@@ -18,7 +18,8 @@ import { Overview } from "@/components/Overview";
 import { ConnectView } from "@/components/ConnectView";
 import { AccountView } from "@/components/AccountView";
 import { RulesView } from "@/components/RulesView";
-import { QueryBar } from "@/components/QueryBar";
+import { AuditTask } from "@/components/AuditTask";
+import "./console.css";
 import { MemoryCard } from "@/components/MemoryCard";
 import { MemoryDrawer } from "@/components/MemoryDrawer";
 import { IngestModal } from "@/components/IngestModal";
@@ -51,6 +52,16 @@ export default function Console() {
 function ConsoleInner() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [view, setView] = useState<ConsoleView>("overview");
+  const [checking, setChecking] = useState(true);
+  const [task, setTask] = useState(DEFAULT_QUERY);
+  const [failure, setFailure] = useState<{ task: string; message: string } | null>(null);
+  const latestRun = useRef(0);
+  const main = useRef<HTMLElement>(null);
+  const navigate = (target: ConsoleView) => {
+    setView(target);
+    main.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
   const [loading, setLoading] = useState(false);
   const [seeding, setSeeding] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -105,14 +116,19 @@ function ConsoleInner() {
   );
 
   const run = useCallback(async (q: string) => {
+    const runId = ++latestRun.current;
+    setFailure(null);
     setLoading(true);
     setError(null);
     try {
-      setPack(await api.pack(q));
+      const result = await api.pack(q);
+      if (runId === latestRun.current) setPack(result);
     } catch (e: unknown) {
-      setError(writeErrorMessage(e, "Request failed."));
+      if (runId === latestRun.current) {
+        setFailure({ task: q, message: writeErrorMessage(e, "Request failed.") });
+      }
     } finally {
-      setLoading(false);
+      if (runId === latestRun.current) setLoading(false);
     }
   }, [writeErrorMessage]);
 
@@ -139,10 +155,12 @@ function ConsoleInner() {
         if (cancelled) return;
         if (h && h.status === "ok") {
           setHealth(h);
-          if ((h.counts?.Memory ?? 0) > 0) run(DEFAULT_QUERY);
+          setChecking(false);
+          if (!latestRun.current && (h.counts?.Memory ?? 0) > 0) run(DEFAULT_QUERY);
           return;
         }
       }
+      if (!cancelled) setChecking(false);
     })();
     return () => {
       cancelled = true;
@@ -220,42 +238,74 @@ function ConsoleInner() {
     run(DEFAULT_QUERY);
   };
 
+  const showResult = pack && !loading && !failure;
   const blocked = audit?.candidates.filter((c) => !c.passed) ?? [];
   const passed = audit?.candidates.filter((c) => c.passed) ?? [];
   const online = !!health && health.status === "ok";
 
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
-      <Sidebar view={view} setView={setView} health={health} onSeed={seed} seeding={seeding} />
+    <div className="console flex min-h-screen flex-col lg:flex-row">
+      <Sidebar view={view} setView={navigate} checking={checking} health={health} onSeed={seed} seeding={seeding} />
 
       <div className="min-w-0 flex-1">
         {/* topbar */}
-        <div className="sticky top-0 z-20 flex items-center justify-between border-b border-ink-800 bg-ink-950/70 px-6 py-3 backdrop-blur">
-          <h2 className="text-sm font-semibold text-slate-200">{TITLES[view]}</h2>
+        <div className="z-20 flex flex-wrap items-center justify-between gap-2 lg:sticky lg:top-0 border-b border-ink-800 bg-ink-950/70 px-4 py-3 backdrop-blur sm:px-6">
+          <div className="flex flex-wrap items-center gap-3 text-sm font-semibold text-slate-200">
+            {TITLES[view]}
+            {!canWrite && <span className="rounded-md border border-ink-600 bg-ink-850 px-2 py-1 text-xs font-medium text-slate-300">Read-only demo</span>}
+          </div>
           <div className="flex items-center gap-3">
             <button
               onClick={() => setIngestOpen(true)}
               disabled={!canWrite}
               title={!canWrite ? writeGateMessage : undefined}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-ink-700 bg-ink-850 px-2.5 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:border-ink-600 hover:text-slate-100 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-ink-700 bg-ink-850 px-2.5 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:border-ink-600 hover:text-slate-100 disabled:opacity-50 max-sm:disabled:hidden"
             >
               <Upload className="h-3.5 w-3.5" /> Ingest session
             </button>
             <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
-              <Circle className={`h-2 w-2 ${online ? "fill-pass text-pass" : "fill-block text-block"}`} />
-              {online ? "Cognee live" : "offline"}
+              <Circle className={`h-2 w-2 ${online ? "fill-pass text-pass" : checking ? "text-slate-400" : "fill-block text-block"}`} />
+              {online ? "Cognee live" : checking ? "Connecting…" : "Unavailable"}
             </div>
           </div>
         </div>
 
-        <main className="mx-auto max-w-6xl px-6 py-7 pb-24">
+        <main ref={main} tabIndex={-1} aria-label={TITLES[view]} className="mx-auto max-w-6xl space-y-5 px-3 py-4 pb-24 sm:px-6 sm:py-7 lg:px-10">
+          {(view === "overview" || view === "firewall") && (
+            <AuditTask
+              overview={view === "overview"}
+              q={task}
+              setQ={setTask}
+              queries={queries}
+              loading={loading}
+              onRun={(q) => {
+                if (view === "overview") navigate("firewall");
+                run(q);
+              }}
+            />
+          )}
           {error && (
-            <div className="mb-5 rounded-lg border border-block-border bg-block-dim px-4 py-3 text-sm text-block">
+            <div role="alert" className="rounded-lg border border-block-border bg-block-dim px-4 py-3 text-sm text-block">
               {error}
             </div>
           )}
+          {failure && (view === "overview" || view === "firewall") && (
+            <div role="alert" className="rounded-lg border border-block-border bg-block-dim px-4 py-3 text-sm text-block">
+              <p className="mb-1 font-semibold">Could not audit “{failure.task}”</p>
+              {failure.message}
+              <button
+                className="mt-2 block py-1 font-semibold underline"
+                onClick={() => {
+                  setTask(failure.task);
+                  run(failure.task);
+                }}
+              >
+                Retry audit
+              </button>
+            </div>
+          )}
 
-          {view === "overview" && <Overview health={health} audit={audit} onView={setView} onIngest={() => setIngestOpen(true)} canWrite={canWrite} />}
+          {view === "overview" && <Overview health={health} audit={showResult ? audit : null} loading={loading} onView={navigate} onIngest={() => setIngestOpen(true)} canWrite={canWrite} />}
 
           {view === "connect" && <ConnectView online={online} />}
 
@@ -264,17 +314,27 @@ function ConsoleInner() {
           {view === "rules" && <RulesView />}
 
           {view === "firewall" && (
-            <div className="space-y-6">
-              <div>
-                <h1 className="max-w-2xl text-xl font-semibold leading-tight tracking-tight text-slate-100">
-                  Audit memory for a task, then hand the agent only what passes.
-                </h1>
-                <div className="mt-4 max-w-3xl">
-                  <QueryBar onRun={run} loading={loading} initial={DEFAULT_QUERY} queries={queries} />
+            <div className="space-y-4">
+              {loading && (
+                <div role="status" className="flex items-center gap-3 rounded-xl border border-ink-600 p-5 text-sm text-slate-300">
+                  <Loader2 className="h-5 w-5 shrink-0 animate-spin text-firewall-400" />
+                  Checking recalled memories. The first audit may take a minute.
                 </div>
-              </div>
-
-              {audit && (
+              )}
+              {!loading && !failure && !pack && (
+                <p className="rounded-xl border border-dashed border-ink-600 p-6 text-sm text-slate-300">
+                  Run your first task or pick a sample to see what your agent would receive.
+                </p>
+              )}
+              {showResult && (
+                <p role="status" className="text-sm text-slate-300">
+                  <strong>Results for </strong>“{pack.query}”
+                  {audit && !audit.candidates.length && " · No matching memories. Try a broader task."}
+                  {audit && !!audit.blocked_count && !audit.passed_count && " · All matches were blocked. Review the reasons below."}
+                  {!audit && " · Individual audit details are unavailable."}
+                </p>
+              )}
+              {showResult && audit && !!audit.candidates.length && (
                 <div className="flex flex-wrap items-center gap-2.5 text-sm">
                   <span className="inline-flex items-center gap-1.5 rounded-lg border border-pass-border/60 bg-pass-dim/50 px-3 py-1.5 font-medium text-pass">
                     <ShieldCheck className="h-4 w-4" /> {audit.passed_count} approved
@@ -282,7 +342,14 @@ function ConsoleInner() {
                   <span className="inline-flex items-center gap-1.5 rounded-lg border border-block-border/60 bg-block-dim/50 px-3 py-1.5 font-medium text-block">
                     <ShieldX className="h-4 w-4" /> {audit.blocked_count} blocked
                   </span>
-                  <span className="mx-1 hidden h-5 w-px bg-ink-700 sm:block" />
+                </div>
+              )}
+
+              {showResult && <PackPanel pack={pack} />}
+
+              {showResult && audit && !!audit.candidates.length && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-slate-400">Blocked by check</span>
                   {CHECK_ORDER.map((k) => {
                     const meta = CHECK_META[k];
                     const n = audit.candidates.filter((c) => !c.passed && c.block_check === k).length;
@@ -304,15 +371,9 @@ function ConsoleInner() {
                 </div>
               )}
 
-              {loading && !audit && (
-                <div className="flex items-center gap-2 py-16 text-sm text-slate-500">
-                  <Loader2 className="h-4 w-4 animate-spin" /> Auditing memories on live Cognee…
-                </div>
-              )}
-
-              {blocked.length > 0 && (
+              {showResult && blocked.length > 0 && (
                 <div>
-                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-block/80">
+                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-block">
                     Blocked at the firewall
                   </h3>
                   <div className="grid gap-3 md:grid-cols-2">
@@ -323,11 +384,9 @@ function ConsoleInner() {
                 </div>
               )}
 
-              {pack && <PackPanel pack={pack} />}
-
-              {passed.length > 0 && (
+              {showResult && passed.length > 0 && (
                 <div>
-                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-pass/80">
+                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-pass">
                     Approved memories
                   </h3>
                   <div className="grid gap-3 md:grid-cols-2">
@@ -385,7 +444,7 @@ function ConsoleInner() {
         canForget={canWrite}
         onJumpToEvidence={() => {
           setSelected(null);
-          setView("replay");
+          navigate("replay");
         }}
       />
 

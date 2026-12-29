@@ -1,7 +1,6 @@
 "use client";
 
 import { Search, Loader2 } from "lucide-react";
-import { useState } from "react";
 
 // Fallback chips if the backend's /demo/queries is unavailable. Kept in sync
 // with the bundled sample session (taskflow-api).
@@ -13,58 +12,68 @@ const FALLBACK_QUERIES = [
 ];
 
 export function QueryBar({
-  onRun,
-  loading,
-  initial,
-  queries,
+  onRun, loading, q, setQ, queries,
 }: {
   onRun: (q: string) => void;
   loading: boolean;
-  initial?: string;
-  queries?: string[];
+  q: string;
+  setQ: (value: string) => void;
+  queries: string[];
 }) {
-  const chips = queries && queries.length ? queries : FALLBACK_QUERIES;
-  const [q, setQ] = useState(initial ?? chips[0]);
+  const chips = queries.length ? queries : FALLBACK_QUERIES;
+  const submit = () => {
+    if (!loading && q.trim()) onRun(q.trim());
+  };
 
   return (
     <div>
+      <label htmlFor="audit-task" className="text-sm font-semibold text-slate-200">
+        Agent task
+      </label>
       <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (q.trim()) onRun(q.trim());
-        }}
-        className="flex items-center gap-2 rounded-xl border border-ink-700 bg-ink-850/80 p-1.5 shadow-glow focus-within:border-firewall-600/60"
+        onSubmit={(e) => { e.preventDefault(); submit(); }}
+        className="mt-2 flex flex-col gap-2 rounded-xl border border-slate-500 bg-ink-950 p-2 focus-within:border-firewall-400 sm:flex-row sm:items-center"
       >
-        <Search className="ml-2 h-4 w-4 shrink-0 text-slate-500" />
-        <input
+        <textarea
+          id="audit-task"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="What should the next agent know before…?"
-          className="w-full bg-transparent py-1.5 text-sm text-slate-100 placeholder:text-slate-600 focus:outline-none"
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              submit();
+            }
+          }}
+          placeholder="Describe what your agent needs to do"
+          rows={2}
+          className="min-h-14 min-w-0 flex-1 resize-y max-h-52 [field-sizing:content] rounded-md bg-transparent px-2 py-1 text-base leading-6 text-slate-100 placeholder:text-slate-400 sm:text-sm"
         />
         <button
           type="submit"
-          disabled={loading}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-firewall-500 px-3.5 py-1.5 text-sm font-medium text-ink-950 transition-colors hover:bg-firewall-400 disabled:opacity-60"
+          disabled={loading || !q.trim()}
+          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-firewall-400 px-5 text-sm font-semibold text-ink-950 transition-colors hover:bg-sky-300 disabled:opacity-60"
         >
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-          Run firewall
+          {loading ? "Auditing…" : "Run firewall"}
         </button>
       </form>
-      <div className="mt-2.5 flex flex-wrap gap-1.5">
-        {chips.map((d) => (
-          <button
-            key={d}
-            onClick={() => {
-              setQ(d);
-              onRun(d);
-            }}
-            className="rounded-full border border-ink-700 bg-ink-850/60 px-2.5 py-1 text-[11px] text-slate-400 transition-colors hover:border-firewall-600/50 hover:text-slate-200"
-          >
-            {d.length > 52 ? d.slice(0, 50) + "…" : d}
-          </button>
-        ))}
-      </div>
+      <details className="mt-2 text-sm">
+        <summary className="w-fit cursor-pointer py-2 text-firewall-400 hover:text-sky-200">
+          Run a sample task
+        </summary>
+        <div className="grid gap-2 pt-1 sm:grid-cols-2">
+          {chips.map((d) => (
+            <button
+              key={d}
+              disabled={loading}
+              onClick={() => { setQ(d); onRun(d); }}
+              className="rounded-lg border border-ink-600 bg-ink-850 px-3 py-2.5 text-left text-slate-300 transition-colors hover:border-firewall-400 disabled:opacity-60"
+            >
+              {d}
+            </button>
+          ))}
+        </div>
+      </details>
     </div>
   );
 }
