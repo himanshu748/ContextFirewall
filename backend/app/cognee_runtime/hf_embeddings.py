@@ -101,13 +101,33 @@ class HFRouterEmbeddingEngine:
           - [[float, ...], ...]               one pooled vector per input
           - [[[float, ...], ...], ...]        token-level per input -> mean-pool tokens
         """
-        # Single unwrapped vector for a 1-element input.
-        if n_inputs == 1 and data and isinstance(data[0], (int, float)):
-            return [self._coerce(data)]
+        if not isinstance(data, list) or not data:
+            raise RuntimeError("HF embedding response must be a non-empty list")
+        if n_inputs == 1 and isinstance(data[0], (int, float)):
+            data = [data]
+        if len(data) != n_inputs:
+            raise RuntimeError(f"HF embedding row count: expected {n_inputs}, got {len(data)}")
         return [self._coerce(item) for item in data]
 
     def _coerce(self, vec) -> List[float]:
-        arr = np.asarray(vec, dtype=float)
-        if arr.ndim == 2:  # token-level embeddings -> mean pool
-            arr = arr.mean(axis=0)
-        return arr.astype(float).tolist()
+        if not isinstance(vec, list) or not vec:
+            raise RuntimeError("HF embedding response contains an empty or malformed vector")
+
+        # Validate before NumPy can silently convert booleans and numeric strings.
+        rows = vec if isinstance(vec[0], list) else [vec]
+        for row in rows:
+            if not isinstance(row, list) or not row or len(row) != self.dimensions:
+                raise RuntimeError(f"HF embedding expected {self.dimensions} values per vector")
+            if any(type(value) not in (int, float) for value in row):
+                raise RuntimeError("HF embedding values must be numbers")
+
+        try:
+            with np.errstate(over="raise", invalid="raise"):
+                arr = np.asarray(vec, dtype=float)
+                if arr.ndim == 2:
+                    arr = arr.mean(axis=0)
+        except (OverflowError, FloatingPointError) as exc:
+            raise RuntimeError("HF embedding values must be finite") from exc
+        if not np.isfinite(arr).all():
+            raise RuntimeError("HF embedding values must be finite")
+        return arr.tolist()
