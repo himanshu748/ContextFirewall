@@ -1,0 +1,220 @@
+.console {
+  overflow-wrap: anywhere;
+}
+
+.console :is(button, a, input, textarea, summary, [tabindex="0"]):focus-visible {
+  outline: 2px solid #7dd3fc;
+  outline-offset: 3px;
+  scroll-margin-block: 5rem;
+}
+
+.console .text-slate-500,
+.console .text-slate-600 {
+  color: #94a3b8;
+}
+
+.console {
+  background: radial-gradient(ellipse 60rem 38rem at 83% 4%, #14203a80, transparent), #090b11;
+}
+.console .eyebrow {
+  font: 500 11px/1.5 var(--font-mono), monospace;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: #9eafc9;
+}
+.console .signal-bars {
+  width: 24px;
+  height: 13px;
+  transform: skew(-15deg);
+  background: repeating-linear-gradient(90deg, #99deff 0 3px, transparent 3px 6px);
+}
+.console .task-heading {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 150px;
+  padding: 8px 0 22px;
+}
+.console .intro .task-heading { min-height: 290px; }
+.console .task-heading h1 {
+  margin: 12px 0;
+  font-size: clamp(2.3rem, 3.7vw, 3.75rem);
+  line-height: 1.02;
+  font-weight: 500;
+  letter-spacing: -.06em;
+  color: #f5f7ff;
+}
+.console .intro h1 { font-size: clamp(2.55rem, 4.5vw, 4.75rem); }
+.console .task-heading em {
+  font-family: Georgia, "Times New Roman", serif;
+  color: #ace3ff;
+  font-weight: 400;
+  letter-spacing: -.055em;
+}
+.console .signal {
+  position: absolute;
+  right: 0;
+  width: 40%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 0 16px #6385ff42);
+}
+.console .intro .signal { width: 51%; }
+.console .composer {
+  position: relative;
+  padding: 17px 22px 6px;
+  border: 1px solid #596b87;
+  border-radius: 16px;
+  background: linear-gradient(112deg, #171e2d, #101622);
+  transition: box-shadow .2s, border-color .2s;
+}
+.console .composer:focus-within {
+  border-color: #94dafa;
+  box-shadow: 0 0 32px #407bff20;
+}
+.console .run-task {
+  transition: transform .2s, background-color .2s;
+}
+.console .run-task:enabled:hover { transform: translateY(-2px); }
+.console .run-task:enabled:active { transform: translateY(1px); }
+.console .section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 52px;
+  border-bottom: 1px solid #ffffff26;
+}
+.console .section-title h2 {
+  font-weight: 500;
+  font-size: 20px;
+  letter-spacing: -.04em;
+}
+.console .text-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 10px;
+  color: #a4deff;
+  font-size: 13px;
+}
+.console .text-action svg { transition: transform .18s; }
+.console .text-action:hover svg { transform: translateX(3px); }
+.console .stripes {
+  background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 7px);
+  transform: skew(-10deg);
+}
+.console .result-columns {
+  display: grid;
+  gap: 36px;
+  align-items: start;
+}
+.console .document-sheet {
+  border-radius: 14px;
+  border: 1px solid #314653;
+  padding: clamp(16px, 2vw, 28px);
+  background: linear-gradient(160deg, #12232a, #10151f 55%);
+}
+.console .pack-md li {
+  padding: 10px 0 10px 22px;
+  border: 0;
+  border-bottom: 1px solid #ffffff15;
+  background: none;
+  font-size: 15px;
+  position: relative;
+}
+.console .pack-md li::before {
+  content: "✓";
+  position: absolute;
+  left: 0;
+  color: #60e2c0;
+}
+.console .pack-md h2 { color: #9cc6ca; }
+.console .filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  border-bottom: 1px solid #ffffff1a;
+}
+.console .filters button {
+  padding-block: 12px;
+  font-size: 13px;
+  color: #a8b6c9;
+  border-bottom: 2px solid transparent;
+}
+.console .filters button span { font-family: var(--font-mono); }
+.console .filters button[aria-pressed=true] {
+  color: #a4deff;
+  border-color: currentColor;
+}
+.console .filters button:hover { color: white; }
+@media (min-width: 1150px) {
+  .console .verdict-jump { display: none; }
+  .console .result-columns { grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr); }
+}
+@media (min-width: 1150px) and (min-height: 800px) {
+  .console .result-columns .pack-stack {
+    position: sticky;
+    top: 24px;
+    max-height: calc(100dvh - 48px);
+    overflow: auto;
+    padding: 4px;
+  }
+}
+@media (max-width: 1199px) {
+  .console .intro .task-heading { min-height: 235px; }
+  .console .intro .signal { width: 45%; }
+
+  .console .task-heading p { max-width: 340px; }
+}
+@media (max-width: 767px) {
+  .console .task-heading, .console .intro .task-heading { min-height: auto; }
+  .console .task-heading h1 { font-size: clamp(2rem, 9.5vw, 3.25rem); }
+  .console .task-heading p { max-width: 100%; }
+  .console .signal { width: 30%; height: 56px; top: -10px; right: -8px; }
+  .console .intro .signal { width: 32%; }
+  .console .composer { padding: 14px 14px 4px; }
+  .console .composer textarea { margin-block: 6px; }
+}
+@media (max-width: 1149px) {
+  .console .audit-results > [role=status]:has(> .same-task:only-child) + .verdict-jump { margin-top: 0; }
+  .console .verdict-jump {
+    display: flex;
+    width: 100%;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 12px 0;
+    font-size: 12px;
+    font-weight: 500;
+    color: #a4deff;
+    border-block: 1px solid #ffffff20;
+  }
+}
+@keyframes cf-arrive {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes cf-scan {
+  from { transform: scale(.7); }
+  50% { transform: scale(1.6); }
+  to { transform: scale(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .console .signal { animation: cf-arrive .55s ease-out; }
+  .console .signal-core { transform-origin: 248px 128px; }
+  .console .task-panel:focus-within .signal-core { animation: cf-scan .65s ease-out; }
+  .console .document-sheet, .console .composer details[open] > div {
+    animation: cf-arrive .25s ease-out;
+  }
+  .console .filters button { transition: color .15s, border-color .15s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:has(.console) { scroll-behavior: auto; }
+  .console *, .console *::before, .console *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .console .run-task:enabled:is(:hover,:active),
+  .console .text-action:hover svg { transform: none; }
+}
