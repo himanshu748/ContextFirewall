@@ -183,6 +183,12 @@ standalone MCP package on Python 3.10 and 3.12:
 (cd mcp && .venv/bin/python -m pytest -q tests)
 ```
 
+For landing page changes, run the Chromium regression suite after building the frontend:
+
+```bash
+(cd frontend && npx playwright install --only-shell chromium && npm run test:landing)
+```
+
 **Optional integration checks:** running `mcp/tests/test_mcp.py` directly is a different check.
 Its Part B talks to a live backend and is not executed by pytest or CI. Only run it with your own
 started and configured local backend, explicitly setting the base URL:
