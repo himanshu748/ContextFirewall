@@ -115,6 +115,12 @@ repository root. Run only the checks relevant to your change initially; before o
 the relevant checks after your edits. Include the exact command and outcome in the PR description.
 For a full interactive local stack instead of tests alone, continue below.
 
+The landing badge browser tests stub health responses. After building the frontend, run:
+
+```bash
+(cd frontend && npx playwright install --only-shell chromium && npx playwright test --config=playwright.status.config.ts)
+```
+
 ## Development setup
 
 ### Prerequisites
